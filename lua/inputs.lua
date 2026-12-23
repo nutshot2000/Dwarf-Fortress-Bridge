@@ -63,10 +63,26 @@ local function origin()
 end
 local ORIGIN = origin()
 
--- 'usable', 'held' (forbidden, in a job, dumped...) or nil (not a candidate at all).
+-- A hospital's chests claim cloth, thread, soap... as medical supplies; workshops never get those back.
+local HOSPITALS = {}
+for _, l in ipairs(try(function() return dfhack.world.getCurrentSite().buildings end, {}) or {}) do
+  if df.abstract_building_hospitalst:is_instance(l) then HOSPITALS[l.id] = true end
+end
+local HOSPITAL_KINDS = {[IT.CLOTH] = true, [IT.THREAD] = true, [IT.BAR] = true, [IT.BUCKET] = true, [IT.SPLINT] = true, [IT.CRUTCH] = true}
+local function hospital_supply(it)
+  if not next(HOSPITALS) or not HOSPITAL_KINDS[it:getType()] then return false end
+  local h = dfhack.items.getHolderBuilding(it)
+  if not h or not df.building_boxst:is_instance(h) then return false end
+  for _, z in ipairs(h.relations) do if HOSPITALS[z.location_id] then return true end end
+  return false
+end
+
+-- 'usable', 'hospital', 'held' (forbidden, in a job, dumped...) or nil (not a candidate at all).
 local function state(it)
   local fl = it.flags
   if fl.construction or fl.in_building or fl.removed or fl.garbage_collect or fl.trader or fl.hostile then return nil end
+  if fl.spider_web then return nil end -- still hanging in a cavern, not collected
+  if hospital_supply(it) then return 'hospital' end
   if fl.forbid or fl.in_job or fl.dump or fl.owned or fl.on_fire or fl.melt then return 'held' end
   if fl.in_inventory and dfhack.items.getHolderUnit(it) then return 'held' end
   local x, y, zz = dfhack.items.getPosition(it)
@@ -105,7 +121,7 @@ local function count(f)
   -- isSuitableItem answers "is this the right kind of item"; given material fields too (mat_type 0 plus the
   -- hard flag) it rejects good stone, so it gets a filter with the item fields only.
   local ji_item = to_job_item({item_type = f.item_type, item_subtype = f.item_subtype})
-  local usable, held, economic = 0, 0, {}
+  local usable, held, economic, hospital = 0, 0, {}, 0
   for _, it in ipairs(vec) do
     local itype = it:getType()
     if (not f.item_type or f.item_type < 0 or itype == f.item_type) then
@@ -120,7 +136,7 @@ local function count(f)
           and (not want_edged or edged(it))
         local st = state(it)
         if st and ok_mat then
-          if st == 'usable' then usable = usable + 1 else held = held + 1 end
+          if st == 'usable' then usable = usable + 1 elseif st == 'hospital' then hospital = hospital + 1 else held = held + 1 end
           -- enough is enough: one item answers "is there any"; with ARGS.jobs, count up to what the jobs need
           if usable >= math.max(1, (ARGS.jobs or 1) * (f.quantity or 1)) then break end
         elseif st == 'usable' and want_noneco and mt == 0 and df.global.plotinfo.economic_stone[mi] == 1 then
@@ -131,7 +147,7 @@ local function count(f)
     end
   end
   ji:delete() ji_item:delete()
-  return usable, held, economic
+  return usable, held, economic, hospital
 end
 
 local function plural(s) return s:find('s$') and s or s .. 's' end
@@ -250,6 +266,11 @@ local function order_items(o)
       return {{item_type = IT.BOULDER, mat_type = 0, mat_index = mat.index}}
     end
   end
+  -- The catalogue lists a variant per material (weaving starts with metal thread), so name the plain input here.
+  if job == df.job_type.WeaveCloth then return {{item_type = IT.THREAD}} end
+  if job == df.job_type.ConstructBag and (cat == 'cloth' or cat == 'leather') then
+    return {{item_type = cat == 'cloth' and IT.CLOTH or IT.SKIN_TANNED}}
+  end
   local entries = catalogue(job)
   local pick
   for _, e in ipairs(entries) do
@@ -286,10 +307,11 @@ for _, f in ipairs(items) do
     for _, n in ipairs(f.flags2) do if n == 'non_economic' then has = true end end
     if not has then table.insert(f.flags2, 'non_economic') end
   end
-  local usable, held, economic = count(f)
+  local usable, held, economic, hospital = count(f)
   if usable == 0 then
     local msg = '0 usable ' .. describe(f)
     if held > 0 then msg = msg .. (' (%d forbidden, reserved, dumped or unreachable)'):format(held) end
+    if hospital > 0 then msg = msg .. (' (%d kept by the hospital as medical supplies; workshops cannot take those: make or buy more)'):format(hospital) end
     local eco = {}
     for name, n in pairs(economic) do eco[#eco + 1] = ('%s x%d'):format(name, n) end
     if #eco > 0 then table.sort(eco) msg = msg .. '; only economic stone on hand: ' .. table.concat(eco, ', ', 1, math.min(#eco, 4)) end

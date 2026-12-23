@@ -91,9 +91,12 @@ tool("df_trade", "Trading. goods previews tradeable goods and contents; send mar
           if it and it.flags.trader == (e.side == 1) then moved = moved + 1 end
         end
         emit({n = n, moved = moved})`, { asked: asked ?? [] });
-      const deal = !owned?.n ? "NOTHING WAS SELECTED" : owned.moved === owned.n ? "TRADE ACCEPTED: the goods changed hands"
+      const said = await verdict();
+      // the caravan can stand at the depot for days before it will deal: not a refusal of the price
+      const deal = /still unloading|be ready soon/i.test(said) ? "NOT READY: the merchants are still unloading, so no offer counts yet. action=close, df_wait 1 day, then offer the same again"
+        : !owned?.n ? "NOTHING WAS SELECTED" : owned.moved === owned.n ? "TRADE ACCEPTED: the goods changed hands"
         : owned.moved === 0 ? "TRADE REFUSED: nothing changed hands. Offer more, or take less" : `PARTLY DONE: ${owned.moved} of ${owned.n} items changed hands`;
-      return text(`${deal}.\nMerchant says:\n${await verdict()}\n(Excess Weight = offer lighter goods or buy heavier ones; "not enough" = offer more or take less. ` +
+      return text(`${deal}.\nMerchant says:\n${said}\n(Excess Weight = offer lighter goods or buy heavier ones; "not enough" = offer more or take less. ` +
         `With an unskilled trader (no appraisal skill, e.g. a child answering request_anyone) the footer values are guesses: ` +
         `judge by the item values from action=screen, or use the broker.)`);
     }

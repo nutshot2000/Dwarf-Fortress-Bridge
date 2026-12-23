@@ -150,6 +150,36 @@ if stills > 0 then
   if warning then add(warning.severity, warning.issue) end
 end
 if (counts.FarmPlot or 0) == 0 then add('medium', 'No farm plots.') end
+-- Harvested plants still hold their seeds until they are brewed or processed: {stack total, needs a bag, drinkable}.
+local function unprocessed(raw)
+  local n, f = 0, raw.flags
+  for _, it in ipairs(df.global.world.items.other.PLANT) do
+    if it.mat_index == raw.index and not (it.flags.forbid or it.flags.trader or it.flags.rotten) then n = n + it.stack_size end
+  end
+  return n, try(function()
+    for _, m in ipairs(raw.material) do for _, id in ipairs(m.reaction_product.id) do
+      if id.value == 'BAG_ITEM' then return true end
+    end end
+    return false
+  end, false), try(function() return f.DRINK end, false)
+end
+local function empty_bags()
+  local n = 0
+  for _, it in ipairs(try(function() return df.global.world.items.other.BAG end, {}) or {}) do
+    if stock_available(it) and #dfhack.items.getContainedItems(it) == 0 then n = n + 1 end
+  end
+  return n
+end
+local function seed_advice(raw)
+  local held, bagged, drink = unprocessed(raw)
+  if held == 0 then return 'The rest stays bare until seeds arrive (trade for them, or df_crop set a crop it has seeds for).' end
+  local how = drink and 'brew them (df_order reaction=BREW_DRINK_FROM_PLANT)' or 'process them at a farmer\'s workshop'
+  if bagged and not drink then
+    how = ('df_order job=ProcessPlants gives the seeds back without a bag; to keep the leaves as food, use a bag (reaction=PROCESS_PLANT_TO_BAG; empty bags: %d%s)'):format(empty_bags(),
+      empty_bags() == 0 and ', so make bags first: a loom for cloth, a clothier\'s for df_order job=ConstructBag material=cloth, or buy some' or '')
+  end
+  return ('%d harvested %s are in store with their seeds still inside: %s.'):format(held, raw.name_plural, how)
+end
 -- A field with nothing growing and no seeds for this season's crop stays bare, however full the stores look:
 -- seeds are used up planting, and harvesting does not return them.
 for _, plot in ipairs(df.global.world.buildings.other.FARM_PLOT) do
@@ -178,8 +208,8 @@ for _, plot in ipairs(df.global.world.buildings.other.FARM_PLOT) do
     local n = 0
     for _ in pairs(planted) do n = n + 1 end
     if free == 0 and n < tiles / 2 then
-      add('medium', ('Farm plot %d (%d,%d,%d): only %d of %d tiles are planted, and there are no spare %s seeds for this season. The rest stays bare until seeds arrive (trade for them, or df_crop set a crop it has seeds for).'):format(
-        plot.id, plot.x1, plot.y1, plot.z, n, tiles, raw.name))
+      add('medium', ('Farm plot %d (%d,%d,%d): only %d of %d tiles are planted, and there are no spare %s seeds for this season. %s'):format(
+        plot.id, plot.x1, plot.y1, plot.z, n, tiles, raw.name, seed_advice(raw)))
     end
   end
 end

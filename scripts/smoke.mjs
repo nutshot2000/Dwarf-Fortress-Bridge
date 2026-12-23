@@ -5,8 +5,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fileURLToPath } from "node:url";
 import { testWatchdog } from "./test-watchdog.mjs";
+import { testCamera } from "./test-camera.mjs";
 import assert from "node:assert/strict";
 import { testScreenshot } from "./test-screenshot.mjs";
+testCamera();
 testWatchdog();
 
 const READ_ONLY = [

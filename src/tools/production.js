@@ -15,6 +15,9 @@ const EITHER_JOBS = /^(ConstructTable|ConstructThrone|ConstructDoor)$/;
 const JOB_ALIASES = { ConstructChair: "ConstructThrone", MakeChair: "ConstructThrone", ConstructCup: "MakeGoblet", MakeCup: "MakeGoblet",
   MakeBag: "ConstructBag", MakeSack: "ConstructBag", MakeBin: "ConstructBin", MakeDoor: "ConstructDoor", MakeBed: "ConstructBed",
   MakeTable: "ConstructTable", MakeCabinet: "ConstructCabinet", MakeChest: "ConstructChest", MakeStatue: "ConstructStatue" };
+// Old job names that are reactions in v50.
+const REACTION_ALIASES = { ProcessPlantsBag: "PROCESS_PLANT_TO_BAG", ProcessPlantToBag: "PROCESS_PLANT_TO_BAG",
+  BrewDrink: "BREW_DRINK_FROM_PLANT" };
 // Furniture that DF models as tools: MakeTool with an item subtype (the workshop "make wooden bookcase"
 // entry from dfhack.workshops asks for the wrong log type and never runs).
 const TOOL_ALIASES = { MakeBookcase: "ITEM_TOOL_BOOKCASE", ConstructBookcase: "ITEM_TOOL_BOOKCASE",
@@ -65,6 +68,7 @@ async function queueOrder(a) {
   if (!manager) throw new Error("No active MANAGER. Appoint one with df_noble action=appoint position=MANAGER unit_id=...; if already appointed, run df_noble action=repair. No order was queued.");
   // Without a material the manager never validates a MakeTool order: these furniture tools default to wood.
   if (TOOL_ALIASES[a.job]) { a = { ...a, item_subtype: a.item_subtype ?? TOOL_ALIASES[a.job], job: "MakeTool", material: a.material ?? "wood" }; }
+  if (!a.reaction && REACTION_ALIASES[a.job]) a = { ...a, job: undefined, reaction: REACTION_ALIASES[a.job] };
   const job = a.reaction ? "CustomReaction" : (JOB_ALIASES[a.job] ?? a.job);
   // Equipment jobs name their item by subtype. An order without one makes jobs with subtype -1, and naming such a
   // job (the game's own job list, or dfhack.job.getName) reads item definition -1 and crashes Dwarf Fortress.

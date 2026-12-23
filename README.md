@@ -47,7 +47,7 @@ becomes a live view of what it is doing.
 
 - **Time runs in short, watched steps.** The game unpauses for a few days at a time and stops the moment something
   matters: a goblin thief at the map edge, a citizen in a fight, a death, a strange mood, a caravan, a migrant wave.
-- **The camera follows the story.** It jumps to fights and arrivals, tracks intruders, and tours interesting work
+- **The camera follows the story.** It locks onto fighters (in slow motion) and arrivals, tracks intruders, and tours interesting work
   when nothing is happening: a new bedroom wing being dug, a masterwork leaving the forge. Captions in the game's own
   announcement log say what you are looking at.
 - **The AI explains itself.** It reports what it saw, what it decided and why, and asks you before anything you

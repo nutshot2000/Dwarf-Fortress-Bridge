@@ -121,14 +121,15 @@ tool("df_ui", "Drive the game's own panels reliably. panels: which v50 panels ar
     }
   });
 
-tool("df_camera", "Camera director for a player who is watching. auto (default): during df_wait the view goes to real fights, tracks visible hostiles, shows news (arrivals, births, artifacts, masterworks, moods) and, when nothing is happening, tours the most interesting activity (skilled crafters, moods, digging, performances, training), weighted by the player's taste. like/dislike/never categories (" + CATEGORIES.join(", ") + ") to tune it (saved per fort); prefs shows them, reset_prefs clears. tour=false keeps the view still in quiet moments. follow unit_id|name: stay on one dwarf or creature. goto x,y,z: look somewhere once. caption: a line shown in the game's announcements with goto/follow, so the player knows what they are about to see. off: never move the view.",
+tool("df_camera", "Camera director for a player who is watching. auto (default): during df_wait the view goes to real fights, tracks visible hostiles, shows news (arrivals, births, artifacts, masterworks, moods) and, when nothing is happening, tours the most interesting activity (skilled crafters, moods, digging, performances, training), weighted by the player's taste. like/dislike/never categories (" + CATEGORIES.join(", ") + ") to tune it (saved per fort); prefs shows them, reset_prefs clears. tour=false keeps the view still in quiet moments. slowmo=false stops it slowing the game while a real fight is on screen. If the player scrolls the view themselves it is left alone for 25 s, except for fights and hostiles. follow unit_id|name: stay on one dwarf or creature. goto x,y,z: look somewhere once. caption: a line shown in the game's announcements with goto/follow, so the player knows what they are about to see. off: never move the view.",
   { action: z.enum(["status", "auto", "follow", "off", "goto", "like", "dislike", "never", "prefs", "reset_prefs"]).default("status"),
     unit_id: z.number().int().optional(), name: z.string().optional(), x: optCoord, y: optCoord, z: optCoord,
-    categories: z.array(z.string()).optional(), tour: z.boolean().optional(), caption: z.string().optional() },
+    categories: z.array(z.string()).optional(), tour: z.boolean().optional(), slowmo: z.boolean().optional(), caption: z.string().optional() },
   async (a) => {
     if (a.tour !== undefined) camera.tour = a.tour;
+    if (a.slowmo !== undefined) camera.slowmo = a.slowmo;
     const prefsText = () => CATEGORIES.map((c) => `${c}=${camera.prefs[c] ?? 1}`).join(", ");
-    if (a.action === "status") return text(json({ mode: camera.mode, tour: camera.tour, following: camera.followId,
+    if (a.action === "status") return text(json({ mode: camera.mode, tour: camera.tour, slowmo: camera.slowmo, following: camera.followId,
       subject: camera.subject, prefs: prefsText() }));
     if (a.action === "prefs") return text(`Camera preferences (1 neutral, 2.5 like, 0.2 dislike, 0 never): ${prefsText()}; tour ${camera.tour ? "on" : "off"}.`);
     if (a.action === "reset_prefs") { camera.prefs = {}; savePrefs(); return text("Camera preferences reset to neutral."); }

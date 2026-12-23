@@ -1,6 +1,6 @@
 // Tools: time.
 import { runUpkeep } from "./production.js";
-import { camera, directorReset, directorStep } from "../camera.js";
+import { camera, directorReset, directorStep, directorEnd } from "../camera.js";
 import { waitDecision } from "../watchdog.js";
 import { journalAfterWait } from "../journal.js";
 import { tool, luaTool, text, fail, z, lua, luaFile, SETTINGS } from "../core.js";
@@ -57,7 +57,7 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
     // dig designations the game drops as "damp" go back in while time runs: checked only after the wait,
     // a wing over an aquifer advanced a tile or two per wait and the miners idled the rest of it
     const redug = { n: 0, at: [] };
-    let loops = 0;
+    let loops = 0, cameraError;
     const redig = async () => {
       try {
         const { value: r } = await luaFile("dig_memory", { action: "reconfirm" });
@@ -78,7 +78,7 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
           if (seen !== undefined && now.abs - seen < 1200) animalReports.set(e.report_id ?? `${e.name}:${e.text}`, e);
           else fresh.push(e);
         }
-        try { await directorStep(); } catch { /* the camera must never break a wait */ }
+        try { await directorStep(); } catch (e) { cameraError ??= String(e.message ?? e).split("\n").slice(0, 2).join(" "); } // never breaks a wait
         const event = waitDecision(start, { ...now, combat: fresh }, target, a.watch !== false);
         for (const e of fresh) recentFights.set(e.name, now.abs);
         if (a.watch !== false) {
@@ -126,6 +126,7 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
       }
     } finally {
       await setPause(true);
+      try { await directorEnd(); } catch { /* the camera must never break a wait */ }
     }
     const ran = (now.abs - start.abs) / 1200;
     const { value: ann } = await luaFile("announcements", { since: start.last, limit: 200 });
@@ -133,7 +134,7 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
     const all = (ann?.messages ?? []).filter((m) => !/^\[[^\]]+\] Camera: /.test(m.text));
     // Events the overseer must react to are always listed first and never truncated.
     const IMPORTANT = /CARAVAN|MERCHANT|MIGRANT|SIEGE|AMBUSH|THIEF|INVASION|ENEMY|MEGABEAST|FORGOTTEN|TITAN|WEREBEAST|NIGHT_CREATURE|UNDEAD|MOOD|BERSERK|MADNESS|INSANE|TANTRUM|DEATH|DIED|KILLED|BIRTH|ARTIFACT|DIPLOMAT|LIAISON|NOBLE|PETITION|FLOOD|CAVE_IN|COLLAPSE|STRUCK|DEMAND|MANDATE|CITIZEN|ELECTION|ANIMAL_?ATTACK|INJUR|SCREAM/i;
-    const IMPORTANT_TEXT = /caravan|merchants|migrant|siege|ambush|stolen|thief|snatcher|invad|attack|dead|died|killed|been slaughtered by|mood|berserk|insane|tantrum|withdraw|born|given birth|artifact|diplomat|liaison|petition|arrived|has become|struck|forgotten beast|titan|vampire|were/i;
+    const IMPORTANT_TEXT = /caravan|merchants|migrant|siege|ambush|stolen|thief|snatcher|invad|attack|dead|died|killed|been slaughtered by|mood|berserk|insane|tantrum|withdraw|born|given birth|artifact|diplomat|liaison|petition|arrived|has become|struck|forgotten beast|titan|vampire|were|collapsed on|cancels [^:]+: (Unconscious|Injured|Starving|Dying of thirst|Dehydrated)/i;
     // Blow-by-blow combat lines (mostly squad sparring) are noise unless someone actually got hurt.
     const COMBAT = /lightly tapping|misses the|charges at|collides with|strikes at|parried|deflected|rolls away|jumps away|attacks the .* but|no longer stunned|is knocked over|punches|kicks|scratches|bites|grabs|releases the grip/i;
     // DF tags every blow-by-blow line with a COMBAT_* report type; the text patterns catch the rest.
@@ -164,6 +165,7 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
       emit(r)`);
     if (pet?.length) imp.push({ text: `Pending petition(s), they expire if ignored: ${pet.join("; ")}. Vet and answer with df_petition.` });
     if (camera.mode !== "off" && camera.log.length) out += `Camera (${camera.mode}) showed: ${camera.log.slice(-6).join(" | ")}\n`;
+    if (cameraError) out += `Camera error (the view stood still): ${cameraError}\n`;
     if (popups.length) out += `POPUPS (dismissed so time could run):\n${popups.map((t) => `! ${t}`).join("\n")}\n`;
     if (imp.length) out += `IMPORTANT:\n${imp.map((m) => `! ${m.text}`).join("\n")}\n`;
     if (rest.length) out += `Other:\n${rest.slice(-20).map((m) => `- ${m.text}`).join("\n")}\n`;

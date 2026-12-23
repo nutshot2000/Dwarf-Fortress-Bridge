@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.5.25
+
+Camera, for a player who is watching:
+- Fights: the view locks onto the fighters themselves (from each unit's own combat log) instead of the spot of the
+  last blow, and the game slows down while a real fight is on screen (`df_camera slowmo=false` turns that off).
+- Moments that happen while the camera is busy are queued and shown next instead of being lost.
+- Nearby moves glide instead of jumping, shots are shorter, and workshop shots frame the whole workshop.
+- More variety: an activity shown lately gives way to others, floor smoothing ranks low, and the fort's halls (tavern,
+  temple, library...) are a new `sights` category.
+- If the player scrolls the view it is left alone for 25 seconds, except for fights and hostiles.
+- Fixed: a caravan with caged birds stopped the tour without a word. `df_wait` now reports camera errors.
+
+Other:
+- `df_trade propose` says NOT READY while merchants are still unloading instead of "refused: offer more".
+- `df_problems` says when seeds for a bare plot are still inside harvested plants in store, and how to get them out.
+- `df_order` accepts BrewDrink and ProcessPlantsBag (reactions in v50), and warns when the hospital holds the cloth,
+  thread or soap an order needs. Its thread check no longer looks for metal thread.
+- `df_wait` lists dwarves knocked unconscious or hurt at work under IMPORTANT.
+
 ## 1.5.24
 
 - `df_status` and `df_problems` count only adults with nothing to do as idle. Children, soldiers with squad orders or
