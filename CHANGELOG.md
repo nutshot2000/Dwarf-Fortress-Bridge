@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.24
+
+- `df_status` and `df_problems` count only adults with nothing to do as idle. Children, soldiers with squad orders or
+  training this month, and dwarves praying or socialising are listed apart (`not_working`): "12 of 20 idle" was
+  really one.
+
 ## 1.5.23
 
 - `df_trade propose` says outright whether the deal went through (TRADE ACCEPTED / REFUSED), judged by who owns the

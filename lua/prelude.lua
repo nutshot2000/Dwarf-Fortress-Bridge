@@ -175,6 +175,27 @@ local function citizen_access_report(units, connected)
     guidance='Disconnected citizens may be trapped. Inspect walls, doors, stairs and access to supplies. Connected does not prove doors are unlocked or the unit is mobile. No majority group means no isolation verdict.'}
 end
 
+-- Who could be working but is not: 'idle' (an adult with nothing on), else why not: 'child', 'soldier' (their squad
+-- has orders or training this month), 'leisure' (praying, socialising...); nil when they have a job. Counting
+-- everyone without a job called twelve dwarves idle when six were children and four were at drill.
+local function idle_kind(u)
+  if u.job.current_job then return nil end
+  if not dfhack.units.isAdult(u) then return 'child' end
+  if u.military.squad_id >= 0 then
+    local busy = try(function()
+      local sq = df.squad.find(u.military.squad_id)
+      if #sq.orders > 0 then return true end
+      local month = math.floor(df.global.cur_year_tick / 33600)
+      return #sq.schedule.routine[sq.cur_routine_idx].month[month].orders > 0
+    end, false)
+    if busy then return 'soldier' end
+  end
+  for _, id in ipairs(try(function() return u.social_activities end, {}) or {}) do
+    if df.activity_entry.find(id) then return 'leisure' end
+  end
+  return 'idle'
+end
+
 -- Dig designations no miner can reach: groups of designated tiles where no tile has a walkable neighbour
 -- (3x3x3) in the citizens' main walking group. A wing dug "inside out" with its corridor walled off at both
 -- ends sat for months like that: miners only dig a tile they can stand next to.

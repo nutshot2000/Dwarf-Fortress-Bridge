@@ -22,13 +22,16 @@ out.view = {x = df.global.window_x, y = df.global.window_y, z = df.global.window
 
 local cits = citizens()
 local idle, stressed = {}, 0
+local resting = {}
 for _, u in ipairs(cits) do
-  if not u.job.current_job then table.insert(idle, unit_name(u)) end
+  local kind = idle_kind(u)
+  if kind == 'idle' then table.insert(idle, unit_name(u)) elseif kind then resting[kind] = (resting[kind] or 0) + 1 end
   local s = unit_stress(u)
   if s and s > 25000 then stressed = stressed + 1 end
 end
 out.population = #cits
-out.idle = #idle
+out.idle = #idle -- adults with nothing to do
+out.not_working = next(resting) and resting or nil -- children, soldiers on duty, dwarves at leisure
 out.idle_names = #idle <= 8 and idle or nil
 out.stressed = stressed
 

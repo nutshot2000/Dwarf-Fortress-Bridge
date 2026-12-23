@@ -185,9 +185,13 @@ for _, plot in ipairs(df.global.world.buildings.other.FARM_PLOT) do
 end
 if (counts.Table or 0) == 0 or (counts.Chair or 0) == 0 then add('low', 'No tables/chairs: dwarves will eat on the floor.') end
 
-local idle = 0
-for _, u in ipairs(cits) do if not u.job.current_job then idle = idle + 1 end end
-if pop > 0 and idle > pop / 2 then add('low', ('%d of %d dwarves idle: designate more work.'):format(idle, pop)) end
+local idle, workers = 0, 0
+for _, u in ipairs(cits) do
+  local kind = idle_kind(u)
+  if kind == 'idle' then idle = idle + 1 end
+  if kind ~= 'child' and kind ~= 'soldier' then workers = workers + 1 end
+end
+if workers > 0 and idle > workers / 2 then add('low', ('%d of %d working adults idle: designate more work.'):format(idle, workers)) end
 -- From 20 citizens on, work orders are only validated by a manager who has an office: fourteen orders sat
 -- unvalidated for a month, and with them the furniture the new office itself was waiting for.
 if pop >= 20 then
