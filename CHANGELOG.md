@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.23
+
+- `df_trade propose` says outright whether the deal went through (TRADE ACCEPTED / REFUSED), judged by who owns the
+  goods afterwards: a refusal could read "seems willing to trade". Selecting the last row no longer ends in an error.
+- Labors switched off with `df_labor disable` stay off: the game turns them back on whenever a work detail is applied,
+  and `df_wait` now switches them off again and says so.
+- `df_problems` names miners who farm, brew or haul while digging waits (a hall sat undug for a week).
+- `df_labor detail_add`/`detail_remove` keep a work detail's own mode ("everybody does this" used to become "only
+  selected") and wait for the Labor screen to draw instead of failing with "not found".
+- `df_problems` warns when a fort of 20 or more has work orders waiting and a manager without an office: the game
+  approves nothing until there is one.
+- `df_order` accepts MakeBin, MakeDoor, MakeBed, MakeTable, MakeCabinet, MakeChest and MakeStatue.
+- The corner-only link check looks near the fort's buildings, not at natural hillsides across the map.
+
 ## 1.5.22
 
 - `df_levers lock` names any citizen the lock shuts out and what keeps sending dwarves past it: the

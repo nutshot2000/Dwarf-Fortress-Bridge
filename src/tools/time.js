@@ -197,6 +197,9 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
     // the game silently drops a dig designation on a tile revealed "damp" (next to an aquifer or water);
     // a second designation sticks, so put back the ones df_dig / bedroom_wing remembered
     await redig();
+    // labors switched off with df_labor that the game turned back on (it does so whenever a work detail is applied)
+    const { value: labors } = await luaFile("labor", { action: "reapply" });
+    if (labors?.reset) out += `\nLABORS: the game had switched ${labors.reset} disabled labor(s) back on for ${labors.units.join(", ")}; off again.`;
     // a door df_levers locked that is open again: a gremlin, a building destroyer, or someone unlocking it
     const { value: locks } = await luaFile("lock_watch", {});
     if (locks?.lost?.length) out += `

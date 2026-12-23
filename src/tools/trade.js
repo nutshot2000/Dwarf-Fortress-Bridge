@@ -74,10 +74,26 @@ tool("df_trade", "Trading. goods previews tradeable goods and contents; send mar
       const { value: f } = await luaFile("screen", { action: "find", text: "Trade" });
       const btn = (f?.hits ?? []).filter((h) => h.y > 20).sort((p, q) => q.y - p.y)[0];
       if (!btn) return fail("Trade button not found: is the trade screen open?");
+      // What was asked for, to see afterwards whose it is: the merchant's line reads friendly even in a refusal
+      // ("Adil seems willing to trade" under a flat no), and seeds believed bought stayed with the caravan.
+      const { value: asked } = await lua(`local T, out = df.global.game.main_interface.trade, {}
+        for s = 0, 1 do for i, it in ipairs(T.good[s]) do
+          if T.goodflag[s][i].selected then out[#out + 1] = {id = it.id, side = s} end
+        end end
+        emit(out)`);
       await luaFile("screen", { action: "click", x: btn.x + 2, y: btn.y });
       const { value: s } = await luaFile("screen", { action: "read", y1: 0, y2: 1 });
       if (s?.focus?.some((x) => x.includes("MessageBox"))) await luaFile("screen", { action: "key", keys: ["SELECT"] });
-      return text(`Proposed the trade. Merchant says:\n${await verdict()}\n(Excess Weight = offer lighter goods or buy heavier ones; "not enough" = offer more or take less. ` +
+      const { value: owned } = await lua(`local n, moved = 0, 0
+        for _, e in ipairs(ARGS.asked) do
+          local it = df.item.find(e.id)
+          n = n + 1
+          if it and it.flags.trader == (e.side == 1) then moved = moved + 1 end
+        end
+        emit({n = n, moved = moved})`, { asked: asked ?? [] });
+      const deal = !owned?.n ? "NOTHING WAS SELECTED" : owned.moved === owned.n ? "TRADE ACCEPTED: the goods changed hands"
+        : owned.moved === 0 ? "TRADE REFUSED: nothing changed hands. Offer more, or take less" : `PARTLY DONE: ${owned.moved} of ${owned.n} items changed hands`;
+      return text(`${deal}.\nMerchant says:\n${await verdict()}\n(Excess Weight = offer lighter goods or buy heavier ones; "not enough" = offer more or take less. ` +
         `With an unskilled trader (no appraisal skill, e.g. a child answering request_anyone) the footer values are guesses: ` +
         `judge by the item values from action=screen, or use the broker.)`);
     }

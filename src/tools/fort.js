@@ -20,14 +20,25 @@ tool("df_labor", "Labors and work details. action=list shows work details (membe
     // changed in the Labor screen. Replay that: open Labor, select the detail, flip mode away and back.
     const scr = (args) => luaFile("screen", args);
     const detail = a.detail || "Miners";
+    // Put the detail back in the mode it had: always ending on "Only selected" silently stopped everybody else
+    // from doing a labor the whole fort shares (planting, hauling...).
+    const { value: all } = await luaFile("labor", { action: "list" });
+    const mode = (all?.work_details ?? []).find((w) => w.name.toLowerCase() === detail.toLowerCase())?.mode;
+    const [away, back] = mode === "EverybodyDoesThis" ? ["Nobody does this", "Everybody does this"]
+      : mode === "NobodyDoesThis" ? ["Only selected do this", "Nobody does this"] : ["Nobody does this", "Only selected do this"];
     await scr({ action: "key", keys: ["D_LOCATIONS"] });
     await scr({ action: "click", text: "Labor", occurrence: 1 });
-    const { value: hits } = await scr({ action: "find", text: detail });
-    const row = (hits?.hits ?? []).sort((p, q) => p.x - q.x)[0];
+    // The panel takes a few frames to draw: the first use in a fort searched too early and reported "not found".
+    let row;
+    for (let i = 0; i < 8 && !row; i++) {
+      const { value: hits } = await scr({ action: "find", text: detail });
+      row = (hits?.hits ?? []).sort((p, q) => p.x - q.x)[0];
+      if (!row) await new Promise((r) => setTimeout(r, 150));
+    }
     if (!row) { await scr({ action: "key", keys: ["LEAVESCREEN"] }); return fail(`work detail "${detail}" not found on the Labor screen`); }
     await scr({ action: "click", x: row.x + 1, y: row.y });
-    await scr({ action: "click", text: "Nobody does this" });
-    await scr({ action: "click", text: "Only selected do this" });
+    await scr({ action: "click", text: away });
+    await scr({ action: "click", text: back });
     await scr({ action: "key", keys: ["LEAVESCREEN"] });
     return text(`Re-applied work detail "${detail}" through the Labor screen (labors and tool assignment updated).`);
   });

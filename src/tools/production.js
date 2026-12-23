@@ -13,7 +13,8 @@ const CATEGORY_MATS = ["wood", "plant", "cloth", "silk", "leather", "bone", "she
 const EITHER_JOBS = /^(ConstructTable|ConstructThrone|ConstructDoor)$/;
 // Natural names the game spells differently.
 const JOB_ALIASES = { ConstructChair: "ConstructThrone", MakeChair: "ConstructThrone", ConstructCup: "MakeGoblet", MakeCup: "MakeGoblet",
-  MakeBag: "ConstructBag", MakeSack: "ConstructBag" };
+  MakeBag: "ConstructBag", MakeSack: "ConstructBag", MakeBin: "ConstructBin", MakeDoor: "ConstructDoor", MakeBed: "ConstructBed",
+  MakeTable: "ConstructTable", MakeCabinet: "ConstructCabinet", MakeChest: "ConstructChest", MakeStatue: "ConstructStatue" };
 // Furniture that DF models as tools: MakeTool with an item subtype (the workshop "make wooden bookcase"
 // entry from dfhack.workshops asks for the wrong log type and never runs).
 const TOOL_ALIASES = { MakeBookcase: "ITEM_TOOL_BOOKCASE", ConstructBookcase: "ITEM_TOOL_BOOKCASE",

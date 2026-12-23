@@ -43,6 +43,24 @@ if action == 'list' then
   emit({work_details = out, units = units}) return
 end
 
+-- Labors switched off one by one, per unit. The game turns them all back on whenever a work detail is applied
+-- (migrants arriving is enough), and miners told not to farm went back to farming: df_wait calls reapply.
+local KEY = 'df-bridge/labors-off'
+if action == 'reapply' then
+  local off, n, who = dfhack.persistent.getSiteData(KEY, {}) or {}, 0, {}
+  for id, names in pairs(off) do
+    local w = df.unit.find(tonumber(id))
+    if w and not dfhack.units.isDead(w) then
+      local hit = false
+      for name in pairs(names) do
+        if df.unit_labor[name] and w.status.labors[df.unit_labor[name]] then w.status.labors[df.unit_labor[name]] = false n = n + 1 hit = true end
+      end
+      if hit then who[#who + 1] = unit_name(w) end
+    end
+  end
+  emit({reset = n, units = who}) return
+end
+
 local u = df.unit.find(ARGS.unit_id or -1)
 if not u then emit({error = 'No unit ' .. tostring(ARGS.unit_id)}) return end
 
@@ -55,6 +73,11 @@ if action == 'enable' or action == 'disable' then
     u.status.labors[idx] = on
     table.insert(done, name:upper())
   end
+  local off = dfhack.persistent.getSiteData(KEY, {}) or {}
+  local mine = off[tostring(u.id)] or {}
+  for _, name in ipairs(done) do mine[name] = (not on) or nil end
+  off[tostring(u.id)] = next(mine) and mine or nil
+  dfhack.persistent.saveSiteData(KEY, off)
   -- The full list is ~80 names; action=list shows it when needed.
   emit({ok = true, unit = unit_name(u), [action .. 'd'] = done, labor_count = #unit_labors(u)}) return
 end

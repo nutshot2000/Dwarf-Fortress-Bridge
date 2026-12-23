@@ -188,6 +188,46 @@ if (counts.Table or 0) == 0 or (counts.Chair or 0) == 0 then add('low', 'No tabl
 local idle = 0
 for _, u in ipairs(cits) do if not u.job.current_job then idle = idle + 1 end end
 if pop > 0 and idle > pop / 2 then add('low', ('%d of %d dwarves idle: designate more work.'):format(idle, pop)) end
+-- From 20 citizens on, work orders are only validated by a manager who has an office: fourteen orders sat
+-- unvalidated for a month, and with them the furniture the new office itself was waiting for.
+if pop >= 20 then
+  local waiting = 0
+  for _, o in ipairs(df.global.world.manager_orders.all) do if not o.status.validated then waiting = waiting + 1 end end
+  local office = false
+  for _, m in ipairs(try(function() return dfhack.units.getUnitsByNobleRole('manager') end, {}) or {}) do
+    for _, b in ipairs(m.owned_buildings) do
+      if df.building_civzonest:is_instance(b) and b.type == df.civzone_type.Office then office = true end
+    end
+  end
+  if waiting > 0 and not office then
+    add('high', ('%d work order(s) wait for approval and the manager has no office: from 20 dwarves on, nothing is approved without one. Give them a room with a chair (and table), df_zone type=o, then df_rooms assign. If the furniture is itself on order, make it with df_workshop add, which needs no manager.'):format(waiting))
+  end
+end
+
+-- Miners who farm, brew and haul do not dig: a great hall sat untouched for a week while all three planted seeds.
+do
+  local waiting = 0
+  for _, b in ipairs(df.global.world.map.map_blocks) do
+    if b.flags.designated then
+      for x = 0, 15 do for y = 0, 15 do if b.designation[x][y].dig ~= 0 then waiting = waiting + 1 end end end
+    end
+  end
+  local DIGS = {Dig = 1, DigChannel = 1, CarveUpwardStaircase = 1, CarveDownwardStaircase = 1, CarveUpDownStaircase = 1,
+    CarveRamp = 1, RemoveStairs = 1}
+  local CHORES = {PlantSeeds = 1, HarvestPlants = 1, CustomReaction = 1, PrepareMeal = 1, PrepareRawFish = 1}
+  local digging, off = 0, {}
+  for _, u in ipairs(cits) do
+    local j = u.job.current_job
+    if u.status.labors.MINE and j then
+      local t = df.job_type[j.job_type]
+      if DIGS[t] then digging = digging + 1
+      elseif CHORES[t] or t:find('^Store') then off[#off + 1] = ('%s #%d (%s)'):format(unit_name(u), u.id, unit_job(u) or t) end
+    end
+  end
+  if waiting >= 20 and #off > digging then
+    add('medium', ('%d tiles wait to be dug while miners do other chores: %s. Take those labors off them (df_labor disable labors=["PLANT","BREWER","COOK","HAUL_ITEM","HAUL_FOOD",...]).'):format(waiting, table.concat(off, '; ')))
+  end
+end
 -- An idle dwarf without item hauling cannot help with the backlog (miners' details often drop it).
 local nohaul = {}
 for _, u in ipairs(cits) do
@@ -407,7 +447,17 @@ do
     end
     return false
   end
-  local levels = {}
+  -- only near the fort's own buildings: hillsides and caves a hundred tiles off meet at corners by nature
+  local levels, near_bld = {}, {}
+  for _, b in ipairs(df.global.world.buildings.all) do
+    if b.z then near_bld[#near_bld + 1] = b end
+  end
+  local function by_fort(x, y, z)
+    for _, b in ipairs(near_bld) do
+      if b.z == z and x >= b.x1 - 12 and x <= b.x2 + 12 and y >= b.y1 - 12 and y <= b.y2 + 12 then return true end
+    end
+    return false
+  end
   for _, b in ipairs(df.global.world.buildings.all) do
     local t = b:getType()
     if t == df.building_type.Bed or t == df.building_type.Workshop or t == df.building_type.Furnace then levels[b.z] = true end
@@ -418,7 +468,7 @@ do
       if open(x, y, z) then
         for _, dx in ipairs({1, -1}) do
           local nx, ny = x + dx, y + 1
-          if open(nx, ny, z) and not open(nx, y, z) and not open(x, ny, z) and not near(x, y, nx, ny, z) then
+          if open(nx, ny, z) and not open(nx, y, z) and not open(x, ny, z) and by_fort(x, y, z) and not near(x, y, nx, ny, z) then
             total = total + 1
             if #found < 6 then found[#found + 1] = ('%d,%d -> %d,%d z%d'):format(x, y, nx, ny, z) end
           end

@@ -163,12 +163,13 @@ if action == 'select' or action == 'deselect' then
   local n = 0
   local flags = T.goodflag[idx]
   for _, i in ipairs(ARGS.indices or {}) do
-    if flags[i] then
+    -- (reading past the end of a DF vector raises: selecting the very last row used to end in an error)
+    if i >= 0 and i < #flags then
       flags[i].selected = (action == 'select') n = n + 1
       -- A container's contents are the "contained" rows right after it (hidden from action=screen). Marking only
       -- the container row buys or sells the empty bin: a "Cloth Bin" worth 588 came home as a 10-value bin.
       local j = i + 1
-      while flags[j] and flags[j].contained do
+      while j < #flags and flags[j].contained do
         flags[j].selected = (action == 'select')
         j = j + 1
       end
