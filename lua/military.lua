@@ -253,6 +253,19 @@ if action == 'equip' then
     return true
   end
   local done, missing = {}, {}
+  -- Gear a soldier drops in a fight is marked forbidden. Its slot stays filled, so nobody picks it up or replaces it:
+  -- an axedwarf went on to wrestle a utahraptor bare-handed.
+  for _, p in ipairs(sq.positions) do
+    local hf = p.occupant >= 0 and df.historical_figure.find(p.occupant)
+    local u = hf and df.unit.find(hf.unit_id)
+    if u then for s = 0, 6 do for _, sp in ipairs(p.equipment.uniform[s]) do for _, id in ipairs(sp.assigned) do
+      local it = df.item.find(id)
+      if it and it.flags.forbid and not it.flags.trader then
+        it.flags.forbid = false
+        done[#done + 1] = unit_name(u) .. ': may pick up again ' .. dfhack.df2utf(dfhack.items.getReadableDescription(it))
+      end
+    end end end end
+  end
   for pi, p in ipairs(sq.positions) do
     if p.occupant >= 0 then
       local hf = df.historical_figure.find(p.occupant)

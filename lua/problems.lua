@@ -564,6 +564,23 @@ do
       total, table.concat(found, '; ')))
   end
 end
+-- The alert burrow is painted once and the fort keeps growing: a whole bedroom floor was off limits in an alert.
+do
+  local A = df.global.plotinfo.alerts
+  local seen = {}
+  for i, al in ipairs(A.list) do
+    if i > 0 then for _, id in ipairs(al.burrows) do
+      local b = not seen[id] and df.burrow.find(id)
+      seen[id] = true
+      local gaps = b and burrow_gaps(b)
+      if gaps then
+        local on = A.civ_alert_idx == i
+        add(on and 'high' or 'medium', ('%s: %s. Add them: df_burrow action=add_rect.'):format(gaps,
+          on and 'the alert is ON, so nobody may sleep or work there' or 'in the next alert nobody may sleep or work there'))
+      end
+    end end
+  end
+end
 local ORDER = {high = 1, medium = 2, low = 3}
 local construction = suspended_construction()
 if #construction.review > 0 then

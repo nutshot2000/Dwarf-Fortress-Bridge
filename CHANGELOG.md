@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.31
+
+- `df_military equip` lets soldiers pick up their own gear again after dropping it in a fight. The game marks it forbidden,
+  the slot still counted as filled, and an axedwarf went into the next fight bare-handed.
+- `df_problems` and `df_burrow alert_on` say when rooms dug later lie outside the alert burrow, with the rectangle to add:
+  an alert had shut the fort out of a new bedroom floor and stopped all digging there.
+
 ## 1.5.30
 
 - `df_wait` does not run on after the last wait stopped for enemies until something else has been looked at: several waits

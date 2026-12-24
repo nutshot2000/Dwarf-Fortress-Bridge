@@ -76,7 +76,8 @@ if action == 'alert_on' or action == 'alert_off' then
     idx = #A.list - 1
   end
   A.civ_alert_idx = idx
-  emit({ok = true, alerts = alert_info()}) return
+  local gaps = burrow_gaps(b)
+  emit({ok = true, alerts = alert_info(), warning = gaps and (gaps .. ': nobody sleeps or works there while the alert is on. Add them with action=add_rect.') or nil}) return
 end
 
 local b = find(ARGS.burrow)

@@ -336,6 +336,29 @@ local function suspended_construction()
   return out
 end
 
+-- Rooms and workshops dug out after an alert burrow was painted lie outside it: during an alert nobody may sleep or
+-- work there. Returns nil, or a text naming each level with the rectangle that needs adding.
+local function burrow_gaps(b)
+  local lv, n = {}, 0
+  for _, bld in ipairs(df.global.world.buildings.all) do
+    local x, y, z = bld.centerx, bld.centery, bld.z
+    local blk = dfhack.maps.getTileBlock(x, y, z)
+    local d = blk and blk.designation[x % 16][y % 16]
+    if d and d.subterranean and not d.hidden and not dfhack.burrows.isAssignedTile(b, xyz2pos(x, y, z)) then
+      local r = lv[z] or {n = 0, x1 = bld.x1, y1 = bld.y1, x2 = bld.x2, y2 = bld.y2}
+      r.n, n = r.n + 1, n + 1
+      r.x1, r.y1 = math.min(r.x1, bld.x1), math.min(r.y1, bld.y1)
+      r.x2, r.y2 = math.max(r.x2, bld.x2), math.max(r.y2, bld.y2)
+      lv[z] = r
+    end
+  end
+  if n == 0 then return nil end
+  local out = {}
+  for z, r in pairs(lv) do out[#out + 1] = ('z%d: %d at %d,%d..%d,%d'):format(z, r.n, r.x1, r.y1, r.x2, r.y2) end
+  table.sort(out)
+  return ('%d underground building(s)/zone(s) lie outside the burrow "%s" (%s)'):format(n, dfhack.df2utf(b.name), table.concat(out, '; '))
+end
+
 -- A job_item filter (catalogue table or df reagent) as plain JSON-able data: fields plus flag-name lists.
 local function job_item_filter(f)
   local out = {}
