@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.32
+
+- `df_military barracks` turns an archery range towards its targets. A new range always shot east, so one with targets
+  on the west wall was aimed at nothing; `df_rooms audit` now warns about that too.
+- `df_military equip` hands out quivers to a squad with bolts. Without one a marksdwarf carries a crossbow and no bolts.
+- `df_wait` lists it as important when someone tells a visitor about an artifact: twice a thief came for ours within
+  days of hearing about it.
+
 ## 1.5.31
 
 - `df_military equip` lets soldiers pick up their own gear again after dropping it in a fight. The game marks it forbidden,

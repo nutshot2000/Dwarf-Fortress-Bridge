@@ -137,7 +137,7 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
     const all = (ann?.messages ?? []).filter((m) => !/^\[[^\]]+\] Camera: /.test(m.text));
     // Events the overseer must react to are always listed first and never truncated.
     const IMPORTANT = /CARAVAN|MERCHANT|MIGRANT|SIEGE|AMBUSH|THIEF|INVASION|ENEMY|MEGABEAST|FORGOTTEN|TITAN|WEREBEAST|NIGHT_CREATURE|UNDEAD|MOOD|BERSERK|MADNESS|INSANE|TANTRUM|DEATH|DIED|KILLED|BIRTH|ARTIFACT|DIPLOMAT|LIAISON|NOBLE|PETITION|FLOOD|CAVE_IN|COLLAPSE|STRUCK|DEMAND|MANDATE|CITIZEN|ELECTION|ANIMAL_?ATTACK|INJUR|SCREAM/i;
-    const IMPORTANT_TEXT = /caravan|merchants|migrant|siege|ambush|stolen|thief|snatcher|invad|attack|dead|died|killed|been slaughtered by|mood|berserk|insane|tantrum|withdraw|born|given birth|artifact|diplomat|liaison|petition|arrived|has become|struck|forgotten beast|titan|vampire|were|collapsed on|cancels [^:]+: (Unconscious|Injured|Starving|Dying of thirst|Dehydrated)/i;
+    const IMPORTANT_TEXT = /caravan|merchants|migrant|siege|ambush|stolen|thief|snatcher|invad|attack|dead|died|killed|been slaughtered by|mood|berserk|insane|tantrum|withdraw|born|given birth|artifact|diplomat|liaison|petition|arrived|has become|struck|forgotten beast|titan|vampire|were|revealed the presence of|sneaking around|collapsed on|cancels [^:]+: (Unconscious|Injured|Starving|Dying of thirst|Dehydrated)/i;
     // Blow-by-blow combat lines (mostly squad sparring) are noise unless someone actually got hurt.
     const COMBAT = /lightly tapping|misses the|charges at|collides with|strikes at|parried|deflected|rolls away|jumps away|attacks the .* but|no longer stunned|is knocked over|punches|kicks|scratches|bites|grabs|releases the grip/i;
     // DF tags every blow-by-blow line with a COMBAT_* report type; the text patterns catch the rest.
@@ -170,6 +170,9 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
     if (camera.mode !== "off" && camera.log.length) out += `Camera (${camera.mode}) showed: ${camera.log.slice(-6).join(" | ")}\n`;
     if (cameraError) out += `Camera error (the view stood still): ${cameraError}\n`;
     if (popups.length) out += `POPUPS (dismissed so time could run):\n${popups.map((t) => `! ${t}`).join("\n")}\n`;
+    // Every artifact thief so far had first been told about it by a citizen, days before coming back armed.
+    const told = all.filter((m) => /has revealed the presence of .+ to /.test(m.text));
+    if (told.length) imp.push({ text: "A visitor now knows about an artifact, and may come back armed to steal it: keep a squad near it and watch armed visitors." });
     if (imp.length) out += `IMPORTANT:\n${imp.map((m) => `! ${m.text}`).join("\n")}\n`;
     if (rest.length) out += `Other:\n${rest.slice(-20).map((m) => `- ${m.text}`).join("\n")}\n`;
     if (sparring > 0) out += `(${sparring} combat/sparring lines omitted)\n`;

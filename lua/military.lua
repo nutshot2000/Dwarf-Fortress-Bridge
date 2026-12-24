@@ -175,7 +175,18 @@ if action == 'barracks' then
   local flags = {sleep = ARGS.sleep or false, train = ARGS.train ~= false, indiv_eq = true, squad_eq = true}
   local ok, err = pcall(function() dfhack.military.updateRoomAssignments(sq.id, z.id, flags) end)
   if not ok then emit({error = 'updateRoomAssignments failed: ' .. tostring(err)}) return end
-  emit({ok = true, squad = squad_info(sq), barracks = z.id, flags = flags}) return
+  -- A new range always shoots east; turn it towards its targets.
+  local aim
+  if z.type == df.civzone_type.ArcheryRange then
+    local dx, dy = archery_aim(z)
+    if dx then
+      z.zone_settings.archery.dir_x, z.zone_settings.archery.dir_y = dx, dy
+      aim = 'shoots ' .. (dx > 0 and 'east' or dx < 0 and 'west' or dy > 0 and 'south' or 'north') .. ', towards its targets'
+    else
+      aim = 'no archery targets at one end yet: build them (df_build key=A), then run barracks again to aim the range'
+    end
+  end
+  emit({ok = true, squad = squad_info(sq), barracks = z.id, flags = flags, range = aim}) return
 end
 
 if action == 'equip' then
@@ -403,6 +414,39 @@ if action == 'equip' then
         utils.insert_sorted(p.equipment.assigned_items, id) synced = synced + 1
       end
     end end end
+  end
+  -- A quiver is no uniform slot but its own field, and without one a marksdwarf never picks up bolts.
+  if #sq.ammo.ammunition > 0 then
+    local held = {}
+    for _, s2 in ipairs(df.global.world.squads.all) do
+      for _, p in ipairs(s2.positions) do if p.equipment.quiver >= 0 then held[p.equipment.quiver] = true end end
+    end
+    local free = {}
+    for _, q in ipairs(df.global.world.items.other.QUIVER) do
+      local fl = q.flags
+      if not held[q.id] and not (fl.forbid or fl.dump or fl.trader or fl.foreign or fl.in_inventory or fl.in_job) then
+        table.insert(free, q)
+      end
+    end
+    for _, p in ipairs(sq.positions) do
+      local hf = p.occupant >= 0 and df.historical_figure.find(p.occupant)
+      local u = hf and df.unit.find(hf.unit_id)
+      local eq = p.equipment
+      if u and not (eq.quiver >= 0 and df.item.find(eq.quiver)) then
+        local q = table.remove(free, 1)
+        if q then
+          eq.quiver = q.id
+          if not utils.linear_index(eq.assigned_items, q.id) then utils.insert_sorted(eq.assigned_items, q.id) end
+          local un, as = E.items_unassigned.QUIVER, E.items_assigned.QUIVER
+          local k = utils.linear_index(un, q.id)
+          if k then un:erase(k) end
+          if not utils.linear_index(as, q.id) then utils.insert_sorted(as, q.id) end
+          table.insert(done, unit_name(u) .. ': ' .. dfhack.df2utf(dfhack.items.getReadableDescription(q)))
+        else
+          table.insert(missing, unit_name(u):match('^%S+') .. ' QUIVER (df_order job=MakeQuiver)')
+        end
+      end
+    end
   end
   emit({ok = true, assigned = done, released = #released > 0 and released or nil, still_missing = missing, synced = synced,
     hint = 'Dwarves now collect the assigned items. still_missing = make or buy those.'}) return

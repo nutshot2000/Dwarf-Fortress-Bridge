@@ -238,6 +238,11 @@ for _, z in ipairs(zones) do
     need((c.Cage or 0) > 0 or (c.Chain or 0) > 0, 'cage/chain', 'a metal cage or a rope/chain')
   elseif t == 'ArcheryRange' then
     need((c.ArcheryTarget or 0) > 0, 'archery target', 'an archery target (1-tile walkable perimeter, not adjacent)')
+    local dx, dy = archery_aim(z)
+    local a = z.zone_settings.archery
+    if dx and (a.dir_x ~= dx or a.dir_y ~= dy) then
+      table.insert(warn, 'the range shoots away from its targets: df_military barracks with this zone turns it round')
+    end
   elseif t == 'Pen' then
     need(#z.assigned_units > 0, #z.assigned_units .. ' animals assigned', 'assigned animals (df_animals pasture)')
   elseif t == 'Barracks' then

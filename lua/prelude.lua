@@ -338,6 +338,22 @@ end
 
 -- Rooms and workshops dug out after an alert burrow was painted lie outside it: during an alert nobody may sleep or
 -- work there. Returns nil, or a text naming each level with the rectangle that needs adding.
+-- Direction an archery range should shoot in (dir_x, dir_y), from where its targets stand (built or planned).
+-- Returns nil without targets, or when they stand in the middle.
+local function archery_aim(z)
+  local n, sx, sy = 0, 0, 0
+  for _, b in ipairs(df.global.world.buildings.other.ARCHERY_TARGET) do
+    if b.z == z.z and b.x1 >= z.x1 and b.x1 <= z.x2 and b.y1 >= z.y1 and b.y1 <= z.y2 then
+      n, sx, sy = n + 1, sx + b.x1, sy + b.y1
+    end
+  end
+  if n == 0 then return nil end
+  local dx, dy = sx / n - (z.x1 + z.x2) / 2, sy / n - (z.y1 + z.y2) / 2
+  if math.abs(dx) < 1 and math.abs(dy) < 1 then return nil end
+  if math.abs(dx) >= math.abs(dy) then return dx > 0 and 1 or -1, 0 end
+  return 0, dy > 0 and 1 or -1
+end
+
 local function burrow_gaps(b)
   local lv, n = {}, 0
   for _, bld in ipairs(df.global.world.buildings.all) do
