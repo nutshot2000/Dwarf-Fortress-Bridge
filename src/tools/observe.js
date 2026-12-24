@@ -1,5 +1,5 @@
 // Tools: observe.
-import { tool, luaTool, text, fail, optCoord, z, luaFile } from "../core.js";
+import { tool, luaTool, text, fail, json, optCoord, z, luaFile } from "../core.js";
 import { upkeepTargets } from "./production.js";
 
 tool("df_status", "Fort overview: date, pause state, population, idle/stressed counts, food/drink/wood/stone stocks, hostiles, map size, the player's current view, and the notices DFHack's corner box shows (traders ready, outstanding temple/guildhall agreements, mandates near deadline...).",
@@ -10,8 +10,14 @@ tool("df_status", "Fort overview: date, pause state, population, idle/stressed c
     return text(JSON.stringify({ ...value, ...(notices?.length ? { dfhack_notices: notices } : {}) }, null, 1));
   });
 
-tool("df_problems", "Early-warning scan sorted by severity: food/drink shortages, strange moods, stress, starvation, hostiles, missing beds/still/farms/tables, idle labour.",
-  {}, async () => luaTool("problems", { empty_storage_target: Math.max(0, Math.ceil((await upkeepTargets()).empty_storage)) }));
+tool("df_problems", "Early-warning scan sorted by severity: food/drink shortages, strange moods, stress, starvation, hostiles, missing beds/still/farms/tables, idle labour. next_goal names the first basic the fort still lacks (df_help topic=plan); where and how to build it is up to you.",
+  {}, async () => {
+    const { value } = await luaFile("problems", { empty_storage_target: Math.max(0, Math.ceil((await upkeepTargets()).empty_storage)) });
+    if (value?.error) return fail(value.error);
+    let next_goal;
+    try { next_goal = (await luaFile("next_goal")).value; } catch { /* a hint must never hide the problems */ }
+    return text(json({ ...value, next_goal }));
+  });
 
 tool("df_units", "List citizens: id, name, profession, current job, position, stress, mood, hunger/thirst flags and top skills.",
   {}, () => luaTool("units"));

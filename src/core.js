@@ -7,11 +7,15 @@ import { z } from "zod";
 import { command, lua, luaFile, writeBlueprint, removeBlueprint } from "./dfhack.js";
 export { z, command, lua, luaFile, writeBlueprint };
 
-// The overseer playbook: sent as the server's instructions, returned by df_help topic=playbook.
+// The overseer playbook: sent as the server's instructions, returned by df_help topic=playbook. Keep it short: some
+// clients cut instructions off after about 4,000 characters. The details live in guides/, one df_help topic each.
 export const INSTRUCTIONS = (() => {
   try { return fs.readFileSync(new URL("../PLAYBOOK.md", import.meta.url), "utf8"); }
   catch { return "You are the overseer of a live Dwarf Fortress fort, acting through DFHack. Call df_help topic=playbook."; }
 })();
+const guideDir = new URL("../guides/", import.meta.url);
+export const GUIDES = fs.readdirSync(guideDir).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)).sort();
+export const guide = (name) => fs.readFileSync(new URL(`${name}.md`, guideDir), "utf8");
 
 // Settings for any MCP client (all optional):
 //   DF_TOOLS        full (default) | core | comma-separated tool names: which tools to expose
@@ -24,13 +28,15 @@ export const SETTINGS = {
   waitSeconds: Math.max(5, Math.min(600, Number(process.env.DF_WAIT_SECONDS) || 50)),
 };
 // A small set for clients with tool limits or smaller models: observe, build, produce, wait, defend, watch.
-const CORE_TOOLS = ["df_status", "df_problems", "df_look", "df_threats", "df_alerts", "df_dig", "df_build", "df_zone",
+export const CORE_TOOLS = ["df_status", "df_problems", "df_look", "df_threats", "df_alerts", "df_dig", "df_build", "df_zone",
   "df_stockpile", "df_rooms", "df_order", "df_upkeep", "df_mood", "df_military", "df_trade", "df_wait", "df_camera",
-  "df_save", "df_help", "df_designations", "df_jobs", "df_remove", "df_room_plan", "df_screenshot"];
+  "df_save", "df_help", "df_designations", "df_jobs", "df_remove", "df_room_plan", "df_screenshot",
+  "df_noble", "df_labor", "df_crop", "df_animals", "df_burrow", "df_levers"];
 const profile = (process.env.DF_TOOLS || "full").trim();
 const enabled = profile === "full" ? null
   : new Set(profile === "core" ? CORE_TOOLS : profile.split(",").map((t) => t.trim()).filter(Boolean));
 export const toolProfile = profile;
+export const hasTool = (name) => !enabled || enabled.has(name);
 
 
 export const server = new McpServer({ name: "dwarf-fortress", version: VERSION }, { instructions: INSTRUCTIONS });

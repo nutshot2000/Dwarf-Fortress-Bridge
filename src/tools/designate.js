@@ -209,14 +209,43 @@ WARNING: unreachable: ${stranded.map((g) => `${g.tiles} designated tile(s) at ${
     return text(out + note + leak + cut + stairNote);
   });
 
-tool("df_build", "Place a building, or dry_run=true for a real non-mutating native preview with invalid tile coordinates, terrain/occupancy reasons and ground-item reservations. No placement occurs when preflight rejects the footprint. Keys: wc carpenter, wm mason, wl still, wz kitchen, wu BUTCHER, wb BOWYER, wr craftsdwarf, D trade depot. See df_help topic=keys for the full list. Workshops use their CENTRE tile. Area buildings (p farm, Cw wall, Cf floor) use top-left plus w,h.",
+// A screw pump lifts water from the level BELOW its intake tile and pours it out at its own level.
+export function pumpLayout({ key, x, y }) {
+  const dir = /^Ms([umkh])$/.exec(key)?.[1];
+  if (!dir) return null;
+  const tall = dir === "u" || dir === "m";
+  const tiles = tall ? [[x, y], [x, y + 1]] : [[x, y], [x + 1, y]];
+  const before = tall ? [x, y - 1] : [x - 1, y];
+  const after = tall ? [x, y + 2] : [x + 2, y];
+  const fromStart = dir === "u" || dir === "h";
+  return { w: tall ? 1 : 2, h: tall ? 2 : 1, tiles, intake: fromStart ? before : after, outlet: fromStart ? after : before };
+}
+async function pumpNote(p, z) {
+  // a pump half over a pond's edge was accepted, then no builder could stand there and it never got built
+  const { value: bad } = await lua(`local bad = {}
+    for _, t in ipairs(ARGS.tiles) do
+      local tt = dfhack.maps.getTileType(t[1], t[2], ARGS.z)
+      local shape = tt and df.tiletype_shape[df.tiletype.attrs[tt].shape]
+      if shape == 'EMPTY' or shape == 'RAMP_TOP' then bad[#bad + 1] = t[1] .. ',' .. t[2] end
+    end
+    emit(bad)`, { tiles: p.tiles, z });
+  return `\nPump: covers ${p.tiles.map((t) => t.join(",")).join(" and ")}; draws from ${p.intake.join(",")} on z${z - 1}, pours out at ${p.outlet.join(",")} on z${z}. Wall the outlet in or it spills.` +
+    (bad?.length ? `\nWARNING: ${bad.join(" and ")} is open space, where builders may never reach it: move the pump onto solid floor.` : "");
+}
+
+tool("df_build", "Place a building, or dry_run=true for a real non-mutating native preview with invalid tile coordinates, terrain/occupancy reasons and ground-item reservations. No placement occurs when preflight rejects the footprint. Keys: wc carpenter, wm mason, wl still, wz kitchen, wu BUTCHER, wb BOWYER, wr craftsdwarf, D trade depot. See df_help topic=keys for the full list. Workshops use their CENTRE tile. Area buildings (p farm, Cw wall, Cf floor) use top-left plus w,h. Screw pumps (Msu/Msm/Msk/Msh = draw from north/south/east/west) are two tiles: x,y is the north or west one, and the answer names the intake and outlet tiles.",
   { key: z.string().min(1), x: coord, y: coord, z: coord,
     w: z.number().int().min(1).optional(), h: z.number().int().min(1).optional(),
     name: z.string().optional(), dry_run: z.boolean().default(false) },
   async (a) => {
+    // Quickfort centres a two-tile building on its cell, which put pumps one tile north/west of the one asked for:
+    // name the whole footprint so x,y is its first tile.
+    const pump = pumpLayout(a);
+    if (pump) { a.w = pump.w; a.h = pump.h; }
     const { value: check } = await luaFile("build_check",a);
     if (check?.error) return fail(check.error);
-    if (a.dry_run || !check?.can_place) return text(JSON.stringify(check,null,1));
+    const pumpInfo = pump ? await pumpNote(pump, a.z) : "";
+    if (a.dry_run || !check?.can_place) return text(JSON.stringify(check,null,1) + pumpInfo);
     let cell = a.key;
     if (a.name) cell += `{name="${a.name.replace(/"/g, "")}"}`;
     if (a.w || a.h) cell += `(${a.w ?? 1}x${a.h ?? 1})`;
@@ -226,7 +255,7 @@ tool("df_build", "Place a building, or dry_run=true for a real non-mutating nati
     const preflight = { ...(Object.keys(fired).length ? { stats: fired } : {}), ...(check.ground_items?.length ? { ground_items: check.ground_items } : {}) };
     // Check parts before placing: the new plan reserves free parts at once, which would look like "none free".
     const parts = await partsNote(a.key);
-    return text(await quickfort("build", [cell], a.x, a.y, a.z) + (Object.keys(preflight).length ? "\nPreflight: " + JSON.stringify(preflight) : "") + parts +`\nAfter construction finishes: df_screenshot x=${a.x} y=${a.y} z=${a.z}, then df_problems/df_rooms audit. Check workers can leave and passages remain open.`);
+    return text(await quickfort("build", [cell], a.x, a.y, a.z) + (Object.keys(preflight).length ? "\nPreflight: " + JSON.stringify(preflight) : "") + parts + pumpInfo +`\nAfter construction finishes: df_screenshot x=${a.x} y=${a.y} z=${a.z}, then df_problems/df_rooms audit. Check workers can leave and passages remain open.`);
   });
 
 tool("df_stockpile", "Create a stockpile rectangle. type is one or more #place letters: a animal, f food, u furniture, n coins, y corpses, r refuse, s stone, w wood, e gems, b bars/blocks, h cloth, l leather, z ammo, S sheets, g finished goods, p weapons, d armor, c custom. e.g. 'fw' = food+wood.",

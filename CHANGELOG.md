@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.27
+
+- `df_order` warns when the fort has no workshop for the order (or only an unfinished one) and names what to build.
+  It stays quiet when it can't be sure which workshop is needed.
+- `df_build` places screw pumps on the tiles asked for instead of one tile north or west, names the intake and outlet
+  tiles, and warns when part of the pump hangs over open space, where no builder may reach it.
+- README: Oilclasp's stories, the new camera, and what we learned about wells, pumps and caravans. The guides explain
+  how to build a clean hospital well.
+- The playbook is rewritten for smaller models. It is one page (some clients showed only the first 4,000 characters of
+  the old one): rules, turn loop, emergencies. Everything else moved to `guides/`, opened with `df_help topic=...`.
+- New `df_help topic=plan`: what a good fort needs in six stages, with the exact calls and a "done when" for each. It
+  leaves the layout and the look to the model.
+- `df_problems` adds `next_goal`: the first basic the fort still lacks.
+- `DF_TOOLS=core` gains `df_noble`, `df_labor`, `df_crop`, `df_animals`, `df_burrow` and `df_levers`: without a manager
+  or crops a fort could not get going. Guides say which of the tools they name are missing from the profile in use.
+
 ## 1.5.26
 
 - Camera: blows and battle cries that mention a merchant are no longer replayed as caravan news after the fight.

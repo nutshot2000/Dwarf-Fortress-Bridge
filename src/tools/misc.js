@@ -1,6 +1,6 @@
 // Tools: misc.
 import { camera, cameraTo, savePrefs, CATEGORIES } from "../camera.js";
-import { tool, luaTool, text, fail, json, coord, optCoord, z, command, lua, luaFile, INSTRUCTIONS, SETTINGS, toolProfile } from "../core.js";
+import { tool, luaTool, text, fail, json, coord, optCoord, z, command, lua, luaFile, INSTRUCTIONS, GUIDES, guide, hasTool, SETTINGS, toolProfile } from "../core.js";
 
 tool("df_view", "Move the player's camera to x,y,z so they can see what you are looking at.",
   { x: coord, y: coord, z: coord },
@@ -26,11 +26,17 @@ tool("df_lua", "Run raw DFHack Lua inside the game. Use emit(value) or return va
     return text((value !== null ? json(value) : "") + (log ? `\n${log}` : "") || "(no output)");
   });
 
-tool("df_help", "Help. topic=keys (default): quickfort build keys, dig kinds and an early-fort checklist. topic=build: building keys. topic=triage: common failures and recovery helpers. topic=playbook: the full overseer playbook (how to run the fort with these tools; read it first if your client did not show the server instructions). topic=settings: tool profile and environment options.",
-  { topic: z.enum(["keys", "build", "triage", "playbook", "settings"]).default("keys") },
+tool("df_help", "Help. topic=keys (default): quickfort build keys and dig kinds. topic=plan: what a good fort needs, stage by stage (read it before designing a fort). topic=map, water, rooms, production, people, defence, trade, journal, screens: a guide to that part of the game. topic=build: building keys. topic=triage: common failures and recovery helpers. topic=playbook: the full overseer playbook (how to run the fort with these tools; read it first if your client did not show the server instructions). topic=settings: tool profile and environment options.",
+  { topic: z.enum(["keys", "build", "triage", "playbook", "settings", ...GUIDES]).default("keys") },
   async (a) => {
     if (a.topic === "triage") return text(TRIAGE);
     if (a.topic === "playbook") return text(INSTRUCTIONS);
+    if (GUIDES.includes(a.topic)) {
+      // the smaller tool profiles lack some tools the guides name: say so instead of letting the model hunt for them
+      const body = guide(a.topic);
+      const absent = [...new Set(body.match(/\bdf_[a-z_]+/g) ?? [])].filter((t) => !hasTool(t));
+      return text(body + (absent.length ? `\nNot available in this tool profile (DF_TOOLS=${toolProfile}), skip or work around: ${absent.join(", ")}.\n` : ""));
+    }
     if (a.topic === "settings") return text([
       `Bridge version: ${SETTINGS.version}`,
       `Tool profile (DF_TOOLS): ${toolProfile}  -- full | core | comma-separated tool names`,
@@ -52,12 +58,7 @@ Area (top-left + w,h): p farm plot, o paved road, O dirt road, Cw wall, CW reinf
 Cu/Cd/Cx stairs, CF fortification
 DIG KINDS (df_dig): dig, channel, up_stair, down_stair, updown_stair, ramp, remove_stairs, chop, gather, smooth,
 engrave (smooth first; df_dig verifies), fortify, undesignate
-FIRST-YEAR CHECKLIST: 1) dig an updown stair shaft down 2-5 levels into stone near the wagon
-2) dig a work area + storage room 3) stockpiles: food(f), wood(w), stone(s) near the entrance; 4) carpenter wc,
-mason wm, still wl, kitchen wz, farmer ww 5) underground farm plots on soil, then set crops with df_crop
-6) beds: ConstructBed orders, then bedrooms (df_rooms bedroom_wing) 7) dining hall: tables+chairs + zone h 8) meeting area zone
-9) drink > 5 per dwarf: df_order reaction=BREW_DRINK_FROM_PLANT, or let df_upkeep keep it topped up
-10) trade depot D, basic defence (door + hatch, or a drawbridge g), a squad (df_military), then df_wait upkeep=true.`;
+What to build first, and what a good fort needs: df_help topic=plan.`;
 
 const TRIAGE = `WHEN WORK STALLS:
 1. Do not repeat an unchanged failing action. Read df_problems, then inspect the failed result.

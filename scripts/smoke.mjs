@@ -6,9 +6,13 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { fileURLToPath } from "node:url";
 import { testWatchdog } from "./test-watchdog.mjs";
 import { testCamera } from "./test-camera.mjs";
+import { testPump } from "./test-pump.mjs";
+import { testGuides, testNextGoal } from "./test-guides.mjs";
+import { lua, luaFile } from "../src/dfhack.js";
 import assert from "node:assert/strict";
 import { testScreenshot } from "./test-screenshot.mjs";
 testCamera();
+testPump();
 testWatchdog();
 
 const READ_ONLY = [
@@ -71,7 +75,12 @@ for (const [name] of READ_ONLY) {
   if (!names.has(name)) { console.log(`  ✗ ${name}: not registered`); failures++; }
 }
 
+if (process.env.DF_TOOLS === undefined || process.env.DF_TOOLS === "full") {
+  try { testGuides(tools); } catch (e) { failures++; console.log(`  ✗ guides: ${e.message}`); }
+}
+
 if (!offline) {
+  try { await testNextGoal(luaFile, lua); } catch (e) { failures++; console.log(`  ✗ next goal: ${e.message}`); }
   if(process.platform==="win32"&&names.has("df_screenshot")){
     try {await testScreenshot(client);} catch(e){failures++;console.log(`  ✗ screenshot: ${e.message}`);}
   }

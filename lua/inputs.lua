@@ -218,18 +218,21 @@ local function catalogue(job_type)
   local G = dfhack.BASE_G or _G
   local p, pa = G.print, G.printall
   G.print, G.printall = function() end, function() end
-  local found = {}
+  local found, shops = {}, {}
   pcall(function()
     for bt, enum in pairs({[df.building_type.Workshop] = df.workshop_type, [df.building_type.Furnace] = df.furnace_type}) do
       for sub = enum._first_item, enum._last_item do
         for _, j in pairs(workshops.getJobs(bt, sub, -1) or {}) do
-          if j.job_fields and j.job_fields.job_type == job_type then found[#found + 1] = j end
+          if j.job_fields and j.job_fields.job_type == job_type then
+            found[#found + 1] = j
+            shops[#shops + 1] = {j, enum[sub]}
+          end
         end
       end
     end
   end)
   G.print, G.printall = p, pa
-  return found
+  return found, shops
 end
 local function order_items(o)
   local job = df.job_type[o.job]
@@ -286,15 +289,105 @@ local function order_items(o)
   return items
 end
 
+-- Which workshops can do an order. A leather bag order sat "active, 6 left" for a season in a fort without a
+-- leather works. Returns a set of workshop/furnace type names (any one will do), or nil when unsure: a wrong
+-- "you need X" is worse than none.
+local SHOP_KEYS = {Leatherworks = 'we', Clothiers = 'wk', Loom = 'wo', Craftsdwarfs = 'wr', Carpenters = 'wc', Masons = 'wm',
+  Farmers = 'ww', Still = 'wl', Kitchen = 'wz', Butchers = 'wu', Tanners = 'wn', Mechanics = 'wt', Jewelers = 'wj', Ashery = 'wy',
+  Quern = 'wq', Millstone = 'wM', Bowyers = 'wb', Fishery = 'wh', Dyers = 'wd', MetalsmithsForge = 'wf', WoodFurnace = 'ew',
+  Smelter = 'es', Kiln = 'ek', GlassFurnace = 'eg', SOAP_MAKER = 'wS', SCREW_PRESS = 'wp'}
+local SHOP_NAMES = {Leatherworks = "a leather works", Clothiers = "a clothier's shop", Loom = 'a loom', Craftsdwarfs = "a craftsdwarf's workshop",
+  Carpenters = "a carpenter's workshop", Masons = "a stoneworker's workshop", Farmers = "a farmer's workshop", Still = 'a still',
+  Kitchen = 'a kitchen', Butchers = "a butcher's shop", Tanners = "a tanner's shop", Mechanics = "a mechanic's workshop",
+  Jewelers = "a jeweler's workshop", Ashery = 'an ashery', Quern = 'a quern', Millstone = 'a millstone', Bowyers = "a bowyer's workshop",
+  Fishery = 'a fishery', Dyers = "a dyer's shop", MetalsmithsForge = 'a forge', WoodFurnace = 'a wood furnace', Smelter = 'a smelter',
+  Kiln = 'a kiln', GlassFurnace = 'a glass furnace', SOAP_MAKER = "a soap maker's workshop", SCREW_PRESS = 'a screw press'}
+local PLAIN_JOBS = {ProcessPlants = {'Farmers'}, ProcessPlantsVial = {'Farmers'}, ProcessPlantsBarrel = {'Farmers'},
+  MakeCheese = {'Farmers'}, MilkCreature = {'Farmers'}, ShearCreature = {'Farmers'}, SpinThread = {'Farmers'},
+  MillPlants = {'Quern', 'Millstone'}, MakeLye = {'Ashery'}, MakePotashFromAsh = {'Ashery'}, MakePotashFromLye = {'Ashery'},
+  MakeTotem = {'Craftsdwarfs'}, WeaveCloth = {'Loom'}}
+local WEARABLE = {ConstructBag = true, MakeArmor = true, MakeHelm = true, MakePants = true, MakeGloves = true, MakeShoes = true}
+local function order_shops(o)
+  if o.reaction then
+    for _, r in ipairs(df.global.world.raws.reactions.reactions) do
+      if r.code == o.reaction then
+        local names = {}
+        for i = 0, #r.building.type - 1 do
+          local t, sub, custom = r.building.type[i], r.building.subtype[i], r.building.custom[i]
+          local n
+          if custom >= 0 then
+            local def = df.building_def.find(custom)
+            n = def and def.code
+          elseif t == df.building_type.Furnace then n = df.furnace_type[sub]
+          elseif t == df.building_type.Workshop then n = df.workshop_type[sub] end
+          if not n then return nil end
+          names[#names + 1] = n
+        end
+        return #names > 0 and names or nil
+      end
+    end
+    return nil
+  end
+  local cat = o.material_category and o.material_category[1]
+  local mat = o.material and o.material ~= 'INORGANIC' and dfhack.matinfo.find(o.material)
+  if PLAIN_JOBS[o.job] then return PLAIN_JOBS[o.job] end
+  if mat then
+    if not (mat.type == 0 and mat.index >= 0) then return nil end
+    if o.job == 'SmeltOre' then return {'Smelter', 'MagmaSmelter'} end
+    if mat.material.flags.IS_METAL then return {'MetalsmithsForge', 'MagmaForge'} end
+  elseif o.material and o.material ~= 'INORGANIC' then return nil end
+  if WEARABLE[o.job] then
+    return cat == 'leather' and {'Leatherworks'} or (cat == 'cloth' or cat == 'silk' or cat == 'yarn') and {'Clothiers'} or nil
+  end
+  if o.job == 'MakeCrafts' then return {'Craftsdwarfs'} end
+  if o.job == 'MakeTool' or cat and cat ~= 'wood' and cat ~= 'leather' then return nil end
+  local _, shops = catalogue(df.job_type[o.job])
+  local names, stone = {}, o.material == 'INORGANIC' or mat
+  for _, e in ipairs(shops) do
+    local first = e[1].items and e[1].items[1] or {}
+    if not (cat == 'wood' and e[2] ~= 'Carpenters' and first.item_type ~= IT.WOOD)
+       and not (cat == 'leather' and e[2] ~= 'Leatherworks')
+       and not (stone and (first.item_type == IT.WOOD or e[2] == 'Leatherworks')) then names[#names + 1] = e[2] end
+  end
+  return #names > 0 and names or nil
+end
+local function shop_warning(o)
+  local names = order_shops(o)
+  if not names then return nil end
+  local want, unfinished = {}, false
+  for _, n in ipairs(names) do want[n] = true end
+  for _, list in ipairs({df.global.world.buildings.other.WORKSHOP_ANY, df.global.world.buildings.other.FURNACE_ANY}) do
+    for _, b in ipairs(list) do
+      local furnace = df.building_furnacest:is_instance(b)
+      local n = furnace and df.furnace_type[b.type] or df.workshop_type[b.type]
+      if n == 'Custom' then local def = df.building_def.find(b.custom_type) n = def and def.code end
+      if want[n] then
+        if b:getBuildStage() >= b:getMaxBuildStage() then return nil end
+        unfinished = true
+      end
+    end
+  end
+  local list, seen = {}, {}
+  for _, n in ipairs(names) do
+    if not seen[n] and (SHOP_KEYS[n] or #names == 1) then
+      list[#list + 1] = (SHOP_NAMES[n] or n) .. (SHOP_KEYS[n] and (' (df_build key=%s)'):format(SHOP_KEYS[n]) or '')
+    end
+    seen[n] = true
+  end
+  if unfinished then return 'the workshop this order needs is not finished yet (' .. table.concat(list, ' or ') .. '); the order waits for it' end
+  return 'no workshop for this order: build ' .. table.concat(list, ' or ') .. '. Until then the order stays active and nothing is made'
+end
+
 local items, job_type
 if ARGS.order then
   items, job_type = order_items(ARGS.order), df.job_type[ARGS.order.job]
 else
   items, job_type = ARGS.items, ARGS.job_type
 end
-if not items then return {warnings = {}} end
-
 local warnings = {}
+if ARGS.order then warnings[1] = try(function() return shop_warning(ARGS.order) end, nil) end
+if not items then return {warnings = warnings} end
+
 for _, f in ipairs(items) do
   f.flags1, f.flags2, f.flags3 = f.flags1 or {}, f.flags2 or {}, f.flags3 or {}
   if not (f.item_type == IT.BAR and f.mat_type == COAL and ARGS.magma) then

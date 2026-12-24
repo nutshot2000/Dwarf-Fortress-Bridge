@@ -47,9 +47,10 @@ becomes a live view of what it is doing.
 
 - **Time runs in short, watched steps.** The game unpauses for a few days at a time and stops the moment something
   matters: a goblin thief at the map edge, a citizen in a fight, a death, a strange mood, a caravan, a migrant wave.
-- **The camera follows the story.** It locks onto fighters (in slow motion) and arrivals, tracks intruders, and tours interesting work
-  when nothing is happening: a new bedroom wing being dug, a masterwork leaving the forge. Captions in the game's own
-  announcement log say what you are looking at.
+- **The camera follows the story.** It locks onto fighters in slow motion, shows arrivals, tracks intruders, and tours
+  the fort when nothing is happening: a new bedroom wing being dug, a masterwork leaving the forge, the tavern on a
+  busy evening. Moments that happen at the same time are shown one after the other. Scroll the view yourself and it
+  leaves you alone for a while. Captions in the game's own announcement log say what you are looking at.
 - **The AI explains itself.** It reports what it saw, what it decided and why, and asks you before anything you
   would want a say in.
 - **It keeps a journal of the fort's life.** Every dwarf is introduced like a character in a book; deaths, lovers,
@@ -65,6 +66,8 @@ Tell the camera what you like watching, and it remembers:
 df_camera like categories=["fights","hostiles","building","diplomacy"]
 df_camera dislike categories=["farming"]
 ```
+
+`df_camera slowmo=false` turns off slow motion in fights until the server restarts.
 
 ## Quick start
 
@@ -171,9 +174,15 @@ Cursor: `.cursor/mcp.json` · Claude Desktop: `claude_desktop_config.json` · Ge
 
 Config formats change between client versions; if a snippet doesn't load, check your client's MCP docs.
 
-**The playbook.** The server sends [`PLAYBOOK.md`](PLAYBOOK.md) to the model as its instructions: the turn loop,
-the no-cheating rule, and how to use each tool well. Some clients drop server instructions; if yours does, start
-with *"call df_help topic=playbook first"*.
+**The playbook.** The server sends [`PLAYBOOK.md`](PLAYBOOK.md) to the model as its instructions: the rules, the turn
+loop and what to do in an emergency, on one page, because some clients cut long instructions off. The details are in
+[`guides/`](guides/), which the model opens with `df_help topic=...` when it needs them. Some clients drop server
+instructions altogether; if yours does, start with *"call df_help topic=playbook first"*.
+
+**Smaller models, and testing models.** `df_help topic=plan` lists what a good fort needs, stage by stage, and
+`df_problems` names the next basic that is missing (`next_goal`). Neither says where to build or what it should look
+like: the design is left to the model, so forts by different models can be compared. For small models also set
+`DF_TOOLS=core`, which nearly halves the text they have to read.
 
 ## Settings
 
@@ -181,7 +190,7 @@ All optional, set in the server's `env`:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `DF_TOOLS` | `full` | `full` = all 58 tools · `core` = 24 essentials, for clients with tool limits or smaller models · or a comma-separated list of tool names |
+| `DF_TOOLS` | `full` | `full` = all 58 tools · `core` = 30 essentials, for clients with tool limits or smaller models · or a comma-separated list of tool names |
 | `DF_AGENT_NAME` | `Overseer` | The name on camera captions in the game's announcement log, e.g. `Codex` or `Hermes` |
 | `DF_WAIT_SECONDS` | `50` | Real-time cap for one `df_wait` call; keep it under your client's tool timeout |
 | `DF_JOURNAL` | `ask` | `ask` = the AI asks you once per fort whether to keep a journal · `on` = every fort · `off` = never |
@@ -268,6 +277,18 @@ step.
 
 The bridge was written by Claude while playing; most of its tools exist because something went wrong.
 
+**Oilclasp** (year 100-101, 21 dwarves, built like a flower)
+
+- **The merchant in the pond.** A human caravan would not trade: "we're still unloading". One of its merchants and a
+  guard had fallen into a steep pool eighty tiles away. The miners dug a basin beside it, let the water out and the
+  merchant walked to the depot. `df_trade` now says "not ready" instead of "refused".
+- **The langurs.** Eight giant gray langurs reached the gate and a child punched one. Everyone was called inside, and the
+  squad and the caravan's guards finished the fight. It was the camera's first real battle.
+- **The hospital well.** Pond water is stagnant and can infect wounds, so a screw pump cleans it on the way to a sealed
+  cistern under the hospital. Two diagonal corners in the tunnel stop the pressure, so the ward can't flood.
+- **The bags nobody made.** An order for leather bags sat active for a season because the fort had no leather works.
+  `df_order` now names the missing workshop.
+
 **Flagringed** (year 103–104, 100 dwarves, now a Town)
 
 - **The flooding quarry.** A quarry dug one level under a light aquifer slowly filled with water. The stair ring was
@@ -305,12 +326,19 @@ The bridge was written by Claude while playing; most of its tools exist because 
   confirms them.
 - A plain dig over a pending stair mark replaces it, and a dig directly under a stair can't be reached, so a shaft
   stalls with every miner idle. `df_dig` keeps stair marks.
+- Water from murky pools is stagnant. A screw pump cleans it, as long as the cistern never held stagnant water. Water
+  pressure does not pass diagonal corners, so a diagonal step in the tunnel keeps a well from flooding the room above.
+- quickfort centres two-tile buildings on their cell, which puts a screw pump one tile north or west of it; `df_build`
+  gives the whole footprint and names the intake and outlet tiles.
 - Dig jobs clear the tile's dig flag once a dwarf takes them; `df_look` overlays queued dig jobs.
 - quickfort's engrave key designates nothing in v50; `df_dig kind=engrave` sets it directly.
 
 **Work and workshops**
 - Work orders need a manager. If the game says "A manager is required" although one is appointed, `df_noble
   action=repair` rebuilds the index the game checks.
+- An order for a workshop the fort doesn't have is approved and stays "active" for ever. `df_order` names the
+  workshop to build.
+- A hospital's chests claim cloth, thread and soap; workshops can't take those back.
 - Many v53 workshop items (wooden chairs, shields) are reactions that need an edged tool; the native "construct"
   jobs for hatch covers and thrones need none.
 - A workshop with linked "give" stockpiles takes every input only from them, empty barrels included.
@@ -340,6 +368,8 @@ The bridge was written by Claude while playing; most of its tools exist because 
   human form or a visitor. Wild creatures are hunted down even though the game doesn't flag them as dangerous.
 
 **Trade and animals**
+- Until every merchant has reached the depot they answer any offer with "we're still unloading". One that is stuck on
+  the way (in a pool, say) holds up the whole caravan.
 - Marking an item for trade while it sits in a bin never creates a haul job; `df_trade send` unpacks it first.
 - Elves are offended by wood and animal-product goods.
 - DFHack's autobutcher, once enabled, culls every species unless `noautowatch` is set first.
@@ -365,7 +395,8 @@ The bridge was written by Claude while playing; most of its tools exist because 
 
 | Path | What's there |
 |---|---|
-| [`PLAYBOOK.md`](PLAYBOOK.md) | The model's operating guide, sent as the server's instructions |
+| [`PLAYBOOK.md`](PLAYBOOK.md) | The model's one-page guide, sent as the server's instructions (kept under 4,000 characters) |
+| [`guides/`](guides/) | One guide per topic, opened with `df_help topic=...`; `plan.md` holds the goals for a good fort |
 | [`STORYTELLING.md`](STORYTELLING.md) | How the AI writes the fort's story, sent with every `df_journal chapter` |
 | [`AGENTS.md`](AGENTS.md) | Notes for AI coding agents working on the bridge |
 | `src/server.js`, `src/core.js` | Server start, tool registration, settings and helpers |
