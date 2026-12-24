@@ -36,11 +36,28 @@ if action == 'list' then
     end
     table.insert(out, {name = w.name, mode = df.work_detail_mode[w.flags.mode], labors = labors_of(w), units = names})
   end
-  local units = {}
+  -- Most adults share ~60 of the same labors: name those once, then only what sets each dwarf apart.
+  local units, adults, count, common, common_names = {}, {}, {}, {}, {}
   for _, u in ipairs(citizens()) do
-    table.insert(units, {id = u.id, name = unit_name(u), labors = unit_labors(u)})
+    if not dfhack.units.isBaby(u) and not dfhack.units.isChild(u) then
+      local set = {}
+      for _, n in ipairs(unit_labors(u)) do
+        if not n:find('^UNUSED') then set[n] = true count[n] = (count[n] or 0) + 1 end
+      end
+      adults[#adults + 1] = {u = u, set = set}
+    end
   end
-  emit({work_details = out, units = units}) return
+  for n, c in pairs(count) do if c * 2 > #adults then common[n] = true common_names[#common_names + 1] = n end end
+  table.sort(common_names)
+  for _, a in ipairs(adults) do
+    local also, off = {}, {}
+    for n in pairs(a.set) do if not common[n] then also[#also + 1] = n end end
+    for n in pairs(common) do if not a.set[n] then off[#off + 1] = n end end
+    table.sort(also) table.sort(off)
+    units[#units + 1] = {id = a.u.id, name = unit_name(a.u), also = also, off = off}
+  end
+  emit({work_details = out, most_adults_do = common_names, units = units,
+    note = 'Each adult does everything in most_adults_do, plus "also", except "off". Children only haul and clean.'}) return
 end
 
 -- Labors switched off one by one, per unit. The game turns them all back on whenever a work detail is applied

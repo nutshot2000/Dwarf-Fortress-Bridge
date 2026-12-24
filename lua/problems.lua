@@ -150,6 +150,15 @@ if stills > 0 then
   if warning then add(warning.severity, warning.issue) end
 end
 if (counts.FarmPlot or 0) == 0 then add('medium', 'No farm plots.') end
+-- Raw fish is no food until a fishery cleans it, and meanwhile it fills the barrels brewing needs.
+local raw_fish = count('FISH_RAW')
+if raw_fish >= 20 then
+  local fishery = false
+  for _, b in ipairs(try(function() return df.global.world.buildings.other.WORKSHOP_FISHERY end, {}) or {}) do
+    if b:getBuildStage() >= b:getMaxBuildStage() then fishery = true end
+  end
+  if not fishery then add('medium', ('%d raw fish and no fishery: nobody can eat them and they fill barrels. Build one (df_build key=wh).'):format(raw_fish)) end
+end
 -- Harvested plants still hold their seeds until they are brewed or processed: {stack total, needs a bag, drinkable}.
 local function unprocessed(raw)
   local n, f = 0, raw.flags
@@ -235,6 +244,16 @@ if pop >= 20 then
   end
   if waiting > 0 and not office then
     add('high', ('%d work order(s) wait for approval and the manager has no office: from 20 dwarves on, nothing is approved without one. Give them a room with a chair (and table), df_zone type=o, then df_rooms assign. If the furniture is itself on order, make it with df_workshop add, which needs no manager.'):format(waiting))
+  end
+end
+
+-- A manager who mines digs first and approves later: four orders waited eight days while they dug a crypt.
+if unvalidated_orders > 0 then
+  for _, m in ipairs(try(function() return dfhack.units.getUnitsByNobleRole('manager') end, {}) or {}) do
+    if m.status.labors[df.unit_labor.MINE] then
+      add('medium', ('%d work order(s) wait for approval and the manager, %s (#%d), is also a miner: digging comes first. Let others mine: df_labor action=detail_remove detail=Miners unit_id=%d.'):format(
+        unvalidated_orders, unit_name(m), m.id, m.id))
+    end
   end
 end
 

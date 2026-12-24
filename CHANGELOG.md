@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.28
+
+- `df_problems` says when work orders wait because the manager is also a miner (digging comes first), and when raw fish
+  piles up with no fishery to clean it.
+- `df_labor action=list` names the labors most adults share once, then only what sets each dwarf apart: about 5 KB instead
+  of 30.
+
 ## 1.5.27
 
 - `df_order` warns when the fort has no workshop for the order (or only an unfinished one) and names what to build.
