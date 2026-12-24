@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.26
+
+- Camera: blows and battle cries that mention a merchant are no longer replayed as caravan news after the fight.
+
 ## 1.5.25
 
 Camera, for a player who is watching:
