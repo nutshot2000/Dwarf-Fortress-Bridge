@@ -1,9 +1,9 @@
 // Tools: time.
 import { runUpkeep } from "./production.js";
 import { camera, directorReset, directorStep, directorEnd } from "../camera.js";
-import { waitDecision } from "../watchdog.js";
+import { waitDecision, unseenDanger, markDanger } from "../watchdog.js";
 import { journalAfterWait } from "../journal.js";
-import { tool, luaTool, text, fail, z, lua, luaFile, SETTINGS } from "../core.js";
+import { tool, luaTool, text, fail, z, lua, luaFile, SETTINGS, calls } from "../core.js";
 
 // One heartbeat per poll: the clock plus the watchdog counters (visible hostiles, active moods, caravans).
 async function tick(since, animalFights = "stop") {
@@ -46,6 +46,8 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
     on_threat: z.enum(["stop", "alert"]).default("stop"), burrow: z.string().default("Inside"),
     upkeep: z.boolean().default(false) },
   async (a) => {
+    const unseen = a.watch === false ? null : unseenDanger(calls.n, Date.now());
+    if (unseen) return fail(`Not run, no time passed: the last wait stopped for danger and nothing was looked at since (${unseen}). Check df_threats and act (df_help topic=defence), then wait again.`);
     const start = await tick(undefined,a.animal_fights);
     if (start.abs === undefined) return fail("No game state");
     const target = start.abs + Math.round(a.days * 1200);
@@ -85,6 +87,7 @@ tool("df_wait","Unpause and let the game run for a number of in-game days (1 day
           if (event.reasons.length) {
             await setPause(true);
             reason = `WATCHDOG stopped early: ${event.reasons.join("; ")}`;
+            if (event.hostile) markDanger(event.reasons.join("; ").slice(0, 300), calls.n);
             if (a.on_threat === "alert" && event.threat) {
               reason += ` -> ${(await threatResponse(a.burrow)).join(", ")}`;
             }

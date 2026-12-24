@@ -185,6 +185,18 @@ local unhoused = {}
 for _, u in ipairs(citizens()) do
   if dfhack.units.isAdult(u) and not housed[u.id] then table.insert(unhoused, unit_name(u)) end
 end
+-- Residents (bards, poets, mercenaries who petitioned to stay) live here but are no citizens; children may have a
+-- room of their own but usually sleep in their parents'.
+local lodgers, small = {}, {}
+for _, u in ipairs(df.global.world.units.active) do
+  if not housed[u.id] and dfhack.units.isActive(u) and dfhack.units.isAlive(u) then
+    if dfhack.units.isCitizen(u) then
+      if not dfhack.units.isAdult(u) and not dfhack.units.isBaby(u) then small[#small + 1] = unit_name(u) end
+    elseif try(function() return dfhack.units.isResident(u) end, false) then
+      lodgers[#lodgers + 1] = ('%s #%d'):format(unit_name(u), u.id)
+    end
+  end
+end
 local spare = {}
 
 local report = {}
@@ -346,5 +358,5 @@ for _, a in ipairs(ent.positions.assignments) do
 end
 
 emit({zones = report, nobles = nobles, untidy_stockpiles = piles,
-  spare_bedrooms = {count = #spare, rooms = spare}, unhoused_adults = unhoused,
+  spare_bedrooms = {count = #spare, rooms = spare}, unhoused_adults = unhoused, residents_without_room = lodgers, children_without_own_room = small,
   rules = 'Overlapping zones are valued at 0 (locations keep their value). Quality ranks: Meager 0, Modest 100, (plain) 250, Decent 500, Fine 1000, Great 1500, Grand 2500, Royal 10000.'})

@@ -26,10 +26,22 @@ export function watchdogEvents(start, now) {
   if (now.pop < start.pop) reasons.push(`population fell ${start.pop} -> ${now.pop}`);
   if (now.moods > start.moods) reasons.push("a strange mood started (df_mood)");
   if (now.caravans > start.caravans) reasons.push("a caravan arrived (df_trade)");
-  return { reasons, threat: newHostile || moreHostiles || combat.length > 0 };
+  return { reasons, hostile: newHostile || moreHostiles, threat: newHostile || moreHostiles || combat.length > 0 };
 }
 
 export function waitDecision(start, now, target, watch = true) {
   const event = watch ? watchdogEvents(start, now) : { reasons: [], threat: false };
   return { ...event, stop: event.reasons.length > 0 || now.abs >= target };
 }
+
+// Several waits sent in one go ran on after the first had stopped for an army: four days of siege nobody looked at.
+// After a stop for danger the next wait is refused once if nothing else was called, and so are the rest of its batch.
+const danger = { why: null, call: 0, refusedAt: 0 };
+export function unseenDanger(call, now) {
+  if (!danger.why) return null;
+  if (call !== danger.call + 1 || (danger.refusedAt && now - danger.refusedAt > 3000)) { danger.why = null; return null; }
+  danger.call = call;
+  danger.refusedAt = now;
+  return danger.why;
+}
+export function markDanger(why, call) { Object.assign(danger, { why, call, refusedAt: 0 }); }

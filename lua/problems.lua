@@ -247,12 +247,30 @@ if pop >= 20 then
   end
 end
 
+-- The labor behind a long-running job. v53 leaves df.job_type.attrs[].labor at NONE, so the usual ones are named here.
+function busy_labor(job)
+  local name = df.job_type[job.job_type] or ''
+  if name:find('^Smooth') then return 'STONECUTTER' elseif name:find('^Detail') then return 'ENGRAVER'
+  elseif name == 'PlantSeeds' then return 'PLANT' elseif name == 'FellTree' then return 'CUTWOOD'
+  elseif name:find('^StoreItem') then return 'HAUL_ITEM' end
+  local shop = try(function() return df.workshop_type[dfhack.job.getHolder(job).type] end)
+  if name == 'ConstructBuilding' then return nil end
+  return ({Masons = 'STONE_CARVER', Carpenters = 'CARPENTER'})[shop]
+end
+
 -- A manager who mines digs first and approves later: four orders waited eight days while they dug a crypt.
 if unvalidated_orders > 0 then
   for _, m in ipairs(try(function() return dfhack.units.getUnitsByNobleRole('manager') end, {}) or {}) do
     if m.status.labors[df.unit_labor.MINE] then
       add('medium', ('%d work order(s) wait for approval and the manager, %s (#%d), is also a miner: digging comes first. Let others mine: df_labor action=detail_remove detail=Miners unit_id=%d.'):format(
         unvalidated_orders, unit_name(m), m.id, m.id))
+    end
+    -- any endless labor does the same: ten orders waited two weeks while the manager smoothed bedroom walls
+    local job = m.job.current_job
+    local l = job and busy_labor(job)
+    if unvalidated_orders >= 4 and l and m.status.labors[df.unit_labor[l]] then
+      add('medium', ('%d work order(s) wait for approval while the manager, %s (#%d), is busy with "%s". Leave that to others: df_labor action=disable unit_id=%d labors=["%s"].'):format(
+        unvalidated_orders, unit_name(m), m.id, unit_job(m), m.id, l))
     end
     -- a leader who is also the manager spends the day in meetings: eight orders waited two weeks at 45 dwarves
     if unvalidated_orders >= 4 and pop >= 20 then

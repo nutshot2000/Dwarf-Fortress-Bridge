@@ -45,10 +45,14 @@ export const text = (s) => ({ content: [{ type: "text", text: s }] });
 export const fail = (s) => ({ content: [{ type: "text", text: s }], isError: true });
 export const json = (v) => JSON.stringify(v, null, 1);
 
+/** How many tool calls this session has made: df_wait uses it to see whether anyone looked since the last wait. */
+export const calls = { n: 0 };
+
 export function tool(name, description, shape, fn) {
   if (enabled && !enabled.has(name)) return; // not in the DF_TOOLS profile
   // Strict: a misspelt or unknown argument (kind vs mode) is an error, not silently dropped so the call runs on defaults.
   server.registerTool(name, { description, inputSchema: z.strictObject(shape) }, async (args) => {
+    calls.n++;
     try {
       return await fn(args ?? {});
     } catch (e) {

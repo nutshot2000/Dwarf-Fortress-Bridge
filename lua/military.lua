@@ -483,15 +483,20 @@ if action == 'uniform' then
     hint ='Dwarves equip whatever matching items exist; make or buy armour and weapons.'}) return
 end
 
-if action == 'cancel' then
+local function clear_orders()
   for i = #sq.orders - 1, 0, -1 do
     local o = sq.orders[i]
     sq.orders:erase(i)
     o:delete()
   end
+end
+if action == 'cancel' then
+  clear_orders()
   emit({ok = true, squad = squad_info(sq)}) return
 end
+-- A new order replaces the old one: soldiers obey the oldest first, so a kill order after a station did nothing.
 if action == 'station' then
+  clear_orders()
   local o = df.squad_order_movest:new()
   o.pos = xyz2pos(ARGS.x, ARGS.y, ARGS.z)
   o.point_id = -1
@@ -509,6 +514,7 @@ if action == 'kill' then
     end
   end
   if #o.units == 0 then o:delete() emit({error = 'No valid target units'}) return end
+  clear_orders()
   o.title = 'Kill'
   o.year, o.year_tick = df.global.cur_year, df.global.cur_year_tick
   sq.orders:insert('#', o)

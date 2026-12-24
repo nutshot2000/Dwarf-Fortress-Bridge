@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.30
+
+- `df_wait` does not run on after the last wait stopped for enemies until something else has been looked at: several waits
+  sent in one go used to walk through a siege.
+- `df_military station` and `kill` replace the squad's earlier order. Soldiers obey the oldest one first, so a kill order
+  after a station did nothing.
+- `df_problems` warns when work orders pile up unapproved because the manager is busy with another labor (smoothing,
+  masonry, ...), and names the labor to switch off.
+- `df_rooms action=audit` also lists residents (bards, poets, mercenaries) without a room and children without their own.
+
 ## 1.5.29
 
 - `df_military equip` gives each soldier the weapon they are best trained with, then the one already in hand, instead of

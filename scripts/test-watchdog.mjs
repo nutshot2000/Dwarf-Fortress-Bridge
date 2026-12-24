@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { waitDecision } from "../src/watchdog.js";
+import { waitDecision, unseenDanger, markDanger } from "../src/watchdog.js";
 
 export function testWatchdog() {
   const start = { abs: 100, hostiles: 0, hostile_ids: [], pop: 7, moods: 0, caravans: 0 };
@@ -41,5 +41,12 @@ export function testWatchdog() {
     assert.equal(decision.stop, true, field);
     assert.equal(decision.threat, false, field);
   }
+  // a batch of waits stops at the first army; once something else was called, or on a later retry, waiting works again
+  markDanger("army", 5);
+  assert.equal(unseenDanger(6, 1000), "army");
+  assert.equal(unseenDanger(7, 1100), "army");
+  assert.equal(unseenDanger(8, 60000), null);
+  markDanger("army", 10);
+  assert.equal(unseenDanger(12, 1000), null);
   console.log("watchdog decision checks passed");
 }
