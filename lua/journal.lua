@@ -153,7 +153,8 @@ local function family(hf)
       seen[kind .. o.id] = true
       local ou = o.unit_id >= 0 and df.unit.find(o.unit_id)
       out[#out + 1] = {relation = kind, name = hfname(o), hf = o.id,
-        here = ou and dfhack.units.isCitizen(ou) or false, dead = o.died_year >= 0}
+        here = ou and dfhack.units.isCitizen(ou) or false, dead = o.died_year >= 0,
+        newborn = kind == 'child' and df.global.cur_year - o.born_year <= 1 and (not ou or dfhack.units.isBaby(ou)) or nil}
     end
   end
   return out

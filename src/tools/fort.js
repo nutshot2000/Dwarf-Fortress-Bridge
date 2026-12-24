@@ -170,13 +170,15 @@ tool("df_rooms", "Zones. action=list shows all zones with owners. action=assign 
       }
       // assign to adults without a bedroom
       const { value: zl } = await luaFile("rooms", { action: "list" });
-      const owned = new Set((zl?.zones ?? []).filter((q) => q.type === "Bedroom" && q.owner).map((q) => q.owner));
       const free = (zl?.zones ?? []).filter((q) => names.includes(q.name) && !q.owner);
       const { value: ul } = await luaFile("units", {});
-      const homeless = (ul?.citizens ?? []).filter((u) => !u.child && !owned.has(u.name));
       let assigned = 0;
-      for (let i = 0; i < free.length && i < homeless.length; i++) {
-        await luaFile("rooms", { action: "assign", zone_id: free[i].id, unit_id: homeless[i].id }); assigned++;
+      for (const zone of free) {
+        // asked again each time: housing one dwarf also houses the spouse
+        const { value: au } = await luaFile("audit", {});
+        const next = (ul?.citizens ?? []).find((u) => (au?.unhoused_adults ?? []).includes(u.name));
+        if (!next) break;
+        await luaFile("rooms", { action: "assign", zone_id: zone.id, unit_id: next.id }); assigned++;
       }
       log.push(`zone: ${made} new of ${names.length} bedroom zones (existing kept); assigned ${assigned} to adults without a room` +
         (notReady.size ? `; ${notReady.size} room(s) not finished yet (${[...notReady].join(" ")}): run phase zone again once their doors/walls are built` : ""));

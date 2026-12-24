@@ -254,6 +254,16 @@ if unvalidated_orders > 0 then
       add('medium', ('%d work order(s) wait for approval and the manager, %s (#%d), is also a miner: digging comes first. Let others mine: df_labor action=detail_remove detail=Miners unit_id=%d.'):format(
         unvalidated_orders, unit_name(m), m.id, m.id))
     end
+    -- a leader who is also the manager spends the day in meetings: eight orders waited two weeks at 45 dwarves
+    if unvalidated_orders >= 4 and pop >= 20 then
+      for _, np in ipairs(dfhack.units.getNoblePositions(m) or {}) do
+        if np.position.code == 'EXPEDITION_LEADER' or np.position.code == 'MAYOR' then
+          add('medium', ('%d work order(s) wait for approval and the manager, %s, also leads the fort, with its meetings. Appoint someone else as MANAGER (df_noble) and give them an office (df_rooms assign).'):format(
+            unvalidated_orders, unit_name(m)))
+          break
+        end
+      end
+    end
   end
 end
 
@@ -282,9 +292,11 @@ do
   end
 end
 -- An idle dwarf without item hauling cannot help with the backlog (miners' details often drop it).
-local nohaul = {}
+-- The manager is left out: keeping hauling off them gets orders approved.
+local nohaul, managers = {}, {}
+for _, m in ipairs(try(function() return dfhack.units.getUnitsByNobleRole('manager') end, {}) or {}) do managers[m.id] = true end
 for _, u in ipairs(cits) do
-  if not u.job.current_job and not dfhack.units.isBaby(u) and not dfhack.units.isChild(u)
+  if not managers[u.id] and not u.job.current_job and not dfhack.units.isBaby(u) and not dfhack.units.isChild(u)
      and not u.status.labors[df.unit_labor.HAUL_ITEM] then nohaul[#nohaul + 1] = ('%s #%d'):format(unit_name(u), u.id) end
 end
 if #nohaul > 0 then

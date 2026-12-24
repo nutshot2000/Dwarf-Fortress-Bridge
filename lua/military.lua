@@ -222,7 +222,15 @@ if action == 'equip' then
     local m = dfhack.matinfo.decode(it)
     return m and m.material and m.material.flags.IS_METAL
   end
+  -- armour is cut to its maker's race: a human resident at the forge makes "large" plate no dwarf can wear
+  local WORN = {ARMOR = true, HELM = true, PANTS = true, GLOVES = true, SHOES = true}
+  local function right_size(it, u)
+    if not u or not WORN[df.item_type[it:getType()]] or it.maker_race < 0 or it.maker_race == u.race then return true end
+    local a, b = df.creature_raw.find(it.maker_race), df.creature_raw.find(u.race)
+    return not a or not b or math.abs(a.adultsize - b.adultsize) * 8 <= b.adultsize
+  end
   local function fits(sp, it, u)
+    if not right_size(it, u) then return false end
     if it.flags.forbid or it.flags.trader or it.flags.removed then return false end
     if it.flags.in_job then return false end
     if it.flags.in_inventory then
@@ -325,7 +333,16 @@ if action == 'equip' then
             -- the most valuable fitting item (a bronze shield over a wooden one, steel over copper); what the
             -- soldier already wears wins ties, so a re-equip does not swap gear for nothing
             -- real armour before clothing: a silk dress is worth more than leather armour but protects nothing
+            -- weapons: the soldier's best trained weapon first, then the one already in hand (dwarves grow attached)
             local function score(it)
+              if tname == 'WEAPON' and u then
+                local d = it.subtype
+                local skill = d.skill_ranged >= 0 and d.skill_ranged or d.skill_melee
+                local holder = it.flags.in_inventory and dfhack.items.getHolderUnit(it)
+                local own = holder and holder.id == u.id
+                return dfhack.units.getNominalSkill(u, skill, true) * 1e6 + (own and 5e5 or 0) +
+                  math.min(dfhack.items.getValue(it), 4e5)
+              end
               return try(function() return it.subtype.armorlevel end, 0) * 1e6 + dfhack.items.getValue(it)
             end
             local pick, best = nil, -1

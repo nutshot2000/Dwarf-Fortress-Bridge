@@ -140,6 +140,7 @@ const state = (s) => ({
   stress: s.stress, squad: s.squad || null, child: !!s.child, lost: s.lost ?? [],
 });
 const famName = (s, hf) => (s.family ?? []).find((f) => f.hf === hf)?.name ?? "someone";
+const isNewborn = (s, hf) => !!(s.family ?? []).find((f) => f.hf === hf && f.relation === "child")?.newborn;
 const KILL_MARKS = [1, 5, 10, 25, 50, 100];
 
 /** Compare the cast with the last snapshot and log what changed. Returns the new entries. */
@@ -176,7 +177,8 @@ export async function castBeats(j, cast) {
     const who = s.first_name;
     for (const hf of now.spouses) if (!was.state.spouses?.includes(hf) && firstTime(s.hf, hf)) add({ kind: "love", text: `${who} married ${famName(s, hf)}.`, units: [s.id] });
     for (const hf of now.lovers) if (!was.state.lovers?.includes(hf) && !now.spouses.includes(hf) && firstTime(s.hf, hf)) add({ kind: "love", text: `${who} and ${famName(s, hf)} became lovers.`, units: [s.id] });
-    for (const hf of now.children) if (!was.state.children?.includes(hf)) add({ kind: "birth", text: `${who} became a parent: ${famName(s, hf)}.`, units: [s.id] });
+    // a grown child who migrates in, or one coming back into view, was not born today
+    for (const hf of now.children) if (!was.state.children?.includes(hf) && isNewborn(s, hf)) add({ kind: "birth", text: `${who} became a parent: ${famName(s, hf)}.`, units: [s.id] });
     const mark = KILL_MARKS.filter((m) => was.state.kills < m && now.kills >= m).at(-1);
     if (mark) add({ kind: "kills", text: mark === 1 ? `${who} made a first kill${s.victims?.length ? `: ${s.victims.at(-1)}` : ""}.` : `${who} has now killed ${now.kills}.`, units: [s.id] });
     for (const k of now.legendary) if (!was.state.legendary?.includes(k)) add({ kind: "legend", text: `${who} became a legend ${k.startsWith("the ") ? "with" : "at"} ${k}.`, units: [s.id] });

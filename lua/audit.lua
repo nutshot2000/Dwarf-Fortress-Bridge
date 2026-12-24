@@ -170,6 +170,17 @@ local housed = {}
 for _, z in ipairs(zones) do
   if df.civzone_type[z.type] == 'Bedroom' and z.assigned_unit_id >= 0 then housed[z.assigned_unit_id] = true end
 end
+-- a married couple shares the owner's bed
+for id in pairs(copyall(housed)) do
+  local o = df.unit.find(id)
+  local hf = o and df.historical_figure.find(o.hist_figure_id)
+  for _, l in ipairs(hf and hf.histfig_links or {}) do
+    if df.histfig_hf_link_type[l:getType()] == 'SPOUSE' then
+      local s = df.historical_figure.find(l.target_hf)
+      if s and s.unit_id >= 0 then housed[s.unit_id] = true end
+    end
+  end
+end
 local unhoused = {}
 for _, u in ipairs(citizens()) do
   if dfhack.units.isAdult(u) and not housed[u.id] then table.insert(unhoused, unit_name(u)) end

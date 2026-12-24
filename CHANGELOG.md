@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.29
+
+- `df_military equip` gives each soldier the weapon they are best trained with, then the one already in hand, instead of
+  the most valuable one (axedwarves were handed silver maces), and skips armour made in another race's size.
+- `df_problems` says when orders wait because the manager also leads the fort, and no longer asks the manager to haul.
+- `df_rooms` counts a room owner's spouse as housed, in the audit and when a bedroom wing is handed out.
+- Journal: a grown child who moves in is no longer recorded as a birth.
+
 ## 1.5.28
 
 - `df_problems` says when work orders wait because the manager is also a miner (digging comes first), and when raw fish
